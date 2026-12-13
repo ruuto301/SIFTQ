@@ -40,7 +40,7 @@ curl -s https://app.siftq-app.workers.dev/oauth/token \
 
 ## ツール
 
-`tools/list` が返すツールは tasks / projects / ideas の全操作。`read` スコープは読み取りツールのみ、`write` スコープは作成・更新・削除・並び替え・一括操作を実行できる。書き込みツールは `version` が必須で、不一致は `CONFLICT` のエラー結果になる。
+`tools/list` が返すツールは tasks / ds / ideas の全操作。`read` スコープは読み取りツール（`get_ds` 等）のみ、`write` スコープは作成・更新・削除・並び替え・一括操作（`update_ds` 等）を実行できる。書き込みツールは `version` が必須で、不一致は `CONFLICT` のエラー結果になる。
 
 ```
 curl -s https://app.siftq-app.workers.dev/mcp \

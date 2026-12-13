@@ -14,6 +14,44 @@
       "operation": "logout",
       "success": 302
     },
+    "ds_list": {
+      "kind": "api",
+      "method": "GET",
+      "path": "/api/ds",
+      "operation": "list",
+      "success": 200,
+      "errors": [
+        {
+          "status": 500,
+          "code": "DATABASE_ERROR"
+        }
+      ]
+    },
+    "ds_update": {
+      "kind": "api",
+      "method": "PUT",
+      "path": "/api/ds",
+      "operation": "update",
+      "success": 200,
+      "errors": [
+        {
+          "status": 400,
+          "code": "INVALID_CONTENT"
+        },
+        {
+          "status": 400,
+          "code": "INVALID_VERSION"
+        },
+        {
+          "status": 409,
+          "code": "CONFLICT"
+        },
+        {
+          "status": 500,
+          "code": "DATABASE_ERROR"
+        }
+      ]
+    },
     "ideas_notes": {
       "kind": "api",
       "method": "GET",
@@ -469,10 +507,6 @@
           "code": "INVALID_TITLE"
         },
         {
-          "status": 400,
-          "code": "INVALID_PROJECT"
-        },
-        {
           "status": 500
         }
       ]
@@ -514,32 +548,6 @@
         {
           "status": 400,
           "code": "INVALID_STATUS"
-        },
-        {
-          "status": 404,
-          "code": "NOT_FOUND"
-        },
-        {
-          "status": 409,
-          "code": "CONFLICT"
-        }
-      ]
-    },
-    "tasks_bulk_project": {
-      "kind": "api",
-      "method": "PATCH",
-      "path": "/api/tasks/bulk/project",
-      "operation": "bulk-project",
-      "success": 200,
-      "entity": "tasks",
-      "errors": [
-        {
-          "status": 400,
-          "code": "INVALID_BULK_INPUT"
-        },
-        {
-          "status": 400,
-          "code": "INVALID_PROJECT"
         },
         {
           "status": 404,
@@ -595,10 +603,6 @@
         },
         {
           "status": 400,
-          "code": "INVALID_PROJECT"
-        },
-        {
-          "status": 400,
           "code": "INVALID_WORKING"
         },
         {
@@ -634,98 +638,6 @@
         {
           "status": 409,
           "code": "CONFLICT"
-        }
-      ]
-    },
-    "projects_list": {
-      "kind": "api",
-      "method": "GET",
-      "path": "/api/projects",
-      "operation": "list",
-      "success": 200,
-      "errors": [
-        {
-          "status": 500
-        }
-      ]
-    },
-    "projects_create": {
-      "kind": "api",
-      "method": "POST",
-      "path": "/api/projects",
-      "operation": "create",
-      "success": 201,
-      "errors": [
-        {
-          "status": 400,
-          "code": "INVALID_INPUT"
-        },
-        {
-          "status": 409,
-          "code": "CONFLICT"
-        },
-        {
-          "status": 500
-        }
-      ]
-    },
-    "projects_patch": {
-      "kind": "api",
-      "method": "PATCH",
-      "path": "/api/projects/{id}",
-      "operation": "patch",
-      "success": 200,
-      "errors": [
-        {
-          "status": 400,
-          "code": "INVALID_INPUT"
-        },
-        {
-          "status": 404,
-          "code": "NOT_FOUND"
-        },
-        {
-          "status": 500
-        }
-      ]
-    },
-    "projects_delete": {
-      "kind": "api",
-      "method": "DELETE",
-      "path": "/api/projects/{id}",
-      "operation": "delete",
-      "success": 204,
-      "errors": [
-        {
-          "status": 404,
-          "code": "NOT_FOUND"
-        },
-        {
-          "status": 500
-        }
-      ]
-    },
-    "projects_reorder": {
-      "kind": "api",
-      "method": "POST",
-      "path": "/api/projects/reorder",
-      "operation": "reorder",
-      "success": 200,
-      "errors": [
-        {
-          "status": 400,
-          "code": "INVALID_INPUT"
-        },
-        {
-          "status": 400,
-          "code": "INVALID_ORDER"
-        },
-        {
-          "status": 400,
-          "code": "INVALID_PROJECT"
-        },
-        {
-          "status": 500
         }
       ]
     },
@@ -803,25 +715,6 @@
         }
       ]
     },
-    "html_tasks_project": {
-      "kind": "html",
-      "method": "POST",
-      "path": "/tasks/{id}/project",
-      "operation": "project",
-      "success": 200,
-      "entity": "tasks",
-      "errors": [
-        {
-          "status": 400
-        },
-        {
-          "status": 404
-        },
-        {
-          "status": 409
-        }
-      ]
-    },
     "html_tasks_working": {
       "kind": "html",
       "method": "POST",
@@ -847,14 +740,7 @@
       "path": "/ds",
       "operation": "load",
       "success": 200,
-      "entity": "tasks"
-    },
-    "html_settings_page": {
-      "kind": "html",
-      "method": "GET",
-      "path": "/settings",
-      "operation": "load",
-      "success": 200
+      "entity": "ds_memos"
     }
   },
   "screenCalls": [
@@ -884,42 +770,7 @@
       "trigger": "POST",
       "view": "screen:P10",
       "gateway": "ds-scripts.ts",
-      "api": "tasks_create"
-    },
-    {
-      "screen": "P10",
-      "trigger": "POST",
-      "view": "screen:P10",
-      "gateway": "ds-scripts.ts",
-      "api": "tasks_bulk_project"
-    },
-    {
-      "screen": "P10",
-      "trigger": "POST",
-      "view": "screen:P10",
-      "gateway": "ds-scripts.ts",
-      "api": "tasks_reorder"
-    },
-    {
-      "screen": "P10",
-      "trigger": "POST",
-      "view": "screen:P10",
-      "gateway": "ds-scripts.ts",
-      "api": "projects_reorder"
-    },
-    {
-      "screen": "P10",
-      "trigger": "POST",
-      "view": "screen:P10",
-      "gateway": "ds-scripts.ts",
-      "api": "tasks_patch"
-    },
-    {
-      "screen": "P10",
-      "trigger": "POST",
-      "view": "screen:P10",
-      "gateway": "ds-scripts.ts",
-      "api": "tasks_delete"
+      "api": "ds_update"
     },
     {
       "screen": "P14",
@@ -983,13 +834,6 @@
       "view": "screen:P02",
       "gateway": "task-list-scripts.ts",
       "api": "tasks_bulk_status"
-    },
-    {
-      "screen": "P02",
-      "trigger": "POST",
-      "view": "screen:P02",
-      "gateway": "task-list-scripts.ts",
-      "api": "tasks_bulk_project"
     },
     {
       "screen": "P02",

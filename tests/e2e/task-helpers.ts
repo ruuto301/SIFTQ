@@ -81,10 +81,9 @@ export async function disableLocalStorage(page: Page) {
   });
 }
 
-export async function createTask(page: Page, title: string, project?: string) {
+export async function createTask(page: Page, title: string) {
   await page.getByRole("link", { name: "New task" }).click();
   await page.getByLabel("Title").fill(title);
-  if (project !== undefined) await page.getByLabel("Project").selectOption(project);
   await page.getByRole("button", { name: "Create" }).click();
   await expect(page.getByRole("heading", { name: "Tasks" })).toBeVisible();
 }
@@ -145,6 +144,7 @@ type BoxRect = { left: number; right: number; top: number; bottom: number; width
 
 export async function expectTaskListCheckboxesAligned(preview: Locator): Promise<Array<{ checkbox: BoxRect; text: BoxRect }>> {
   const items = preview.locator("li.task-list-item");
+  await expect(items.first()).toBeVisible();
   const count = await items.count();
   expect(count).toBeGreaterThan(0);
 

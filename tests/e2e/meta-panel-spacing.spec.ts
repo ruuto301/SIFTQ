@@ -21,21 +21,12 @@ async function headingGaps(page: import("@playwright/test").Page, panelSelector:
 }
 
 test("keeps the same gap between right panel headings and their controls", async ({ page }) => {
-  await page.goto("/tasks/new");
-  const newTaskGap = await page.evaluate(() => {
-    const heading = document.querySelector("#new-task-meta .meta-row--spaced");
-    const select = document.querySelector("#new-task-meta .project-select");
-    if (!heading || !select) return -1;
-    return Math.round(select.getBoundingClientRect().top - heading.getBoundingClientRect().bottom);
-  });
-  expect(newTaskGap).toBe(8);
-
   const title = `spacing ${Date.now()}`;
   await page.goto("/tasks");
-  await createTask(page, title, "Yoriwake");
+  await createTask(page, title);
   await openTaskFromList(page, title, "do");
 
   const gaps = await headingGaps(page, "#task-meta");
-  expect(gaps.map((entry) => entry.heading)).toEqual(["Status", "Project", "Working"]);
+  expect(gaps.map((entry) => entry.heading)).toEqual(["Status", "Working"]);
   expect(gaps.every((entry) => entry.gap === 8)).toBe(true);
 });

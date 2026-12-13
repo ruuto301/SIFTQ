@@ -1,6 +1,4 @@
-import { isProjectId, sortProjects } from "./project";
 import { isTaskStatus, is_working } from "./task";
-import type { Project } from "./project";
 import type { Task, TaskStatus } from "./task";
 
 export type TaskFilter = (task: Task) => boolean;
@@ -10,14 +8,12 @@ export type TaskWorkingFilter = "on" | "off";
 export type TaskListQuery = {
   status: TaskStatus | undefined;
   working: TaskWorkingFilter | undefined;
-  project: string | null | undefined;
   text: readonly string[];
 };
 
 type TaskListToken =
   | { kind: "status"; status: TaskStatus }
   | { kind: "working"; working: TaskWorkingFilter }
-  | { kind: "project"; project: string | null }
   | { kind: "text"; text: string }
   | { kind: "invalid" };
 
@@ -32,18 +28,12 @@ function parseTaskListToken(token: string): TaskListToken {
       ? { kind: "working", working: candidate }
       : { kind: "invalid" };
   }
-  if (token.startsWith("project:")) {
-    const candidate = token.slice("project:".length);
-    if (candidate === "none") return { kind: "project", project: null };
-    return isProjectId(candidate) ? { kind: "project", project: candidate } : { kind: "invalid" };
-  }
   return { kind: "text", text: token };
 }
 
 export type TaskListQueryState = {
   status: TaskStatus | undefined;
   working: TaskWorkingFilter | undefined;
-  project: string | null | undefined;
   text: string[];
 };
 
@@ -59,11 +49,6 @@ function applyTaskListToken(state: TaskListQueryState, token: string): boolean {
     state.working = parsed.working;
     return true;
   }
-  if (parsed.kind === "project") {
-    if (state.project !== undefined) return false;
-    state.project = parsed.project;
-    return true;
-  }
   if (parsed.kind === "text") {
     state.text.push(parsed.text);
     return true;
@@ -74,12 +59,12 @@ function applyTaskListToken(state: TaskListQueryState, token: string): boolean {
 export function parseTaskListQuery(value: unknown): TaskListQuery | null {
   if (typeof value !== "string" || value.trim() === "") return null;
 
-  const state: TaskListQueryState = { status: undefined, working: undefined, project: undefined, text: [] };
+  const state: TaskListQueryState = { status: undefined, working: undefined, text: [] };
   for (const token of value.trim().split(/\s+/)) {
     if (!applyTaskListToken(state, token)) return null;
   }
 
-  return { status: state.status, working: state.working, project: state.project, text: state.text };
+  return { status: state.status, working: state.working, text: state.text };
 }
 
 export function is_do(task: Task): boolean {
@@ -102,10 +87,6 @@ export function taskTextFilter(text: string): TaskFilter {
 
 export function taskWorkingFilter(working: TaskWorkingFilter): TaskFilter {
   return working === "on" ? is_working : (task) => !is_working(task);
-}
-
-export function taskProjectFilter(project: string | null): TaskFilter {
-  return (task) => task.project === project;
 }
 
 export const TASK_STATUS_FILTERS: Record<TaskStatus, TaskFilter> = {
@@ -138,28 +119,11 @@ export function withQueryToken(query: string, prefix: string, token: string | nu
   return tokens.join(" ");
 }
 
-export type TaskGroup = { project: Project | null; tasks: Task[] };
-
 /** Sorts tasks by the manual `order`, breaking ties by id. */
 export function sortTasksByOrder(tasks: readonly Task[]): Task[] {
   return [...tasks].sort(
     (left, right) => left.order - right.order || left.id.localeCompare(right.id),
   );
-}
-
-/** Builds the DS left-pane groups: projects by sort_order, then unassigned tasks last. */
-export function groupTasksByProject(
-  tasks: readonly Task[],
-  projects: readonly Project[],
-): TaskGroup[] {
-  const ordered = sortProjects(projects);
-  const known = new Set(ordered.map((project) => project.id));
-  const groups: TaskGroup[] = ordered.map((project) => ({
-    project,
-    tasks: tasks.filter((task) => task.project === project.id),
-  }));
-  const unassigned = tasks.filter((task) => task.project === null || !known.has(task.project));
-  return [...groups, { project: null, tasks: unassigned }];
 }
 
 export const TASK_LIST_PAGE_SIZE = 25;

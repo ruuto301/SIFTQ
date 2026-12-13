@@ -1,5 +1,5 @@
 import type { D1Database, D1PreparedStatement, D1Result } from "@cloudflare/workers-types";
-import { changeTaskProjects, changeTaskStatuses, err, isTaskProject, isTaskStatus, ok, isRecord } from "../task";
+import { changeTaskStatuses, err, isTaskStatus, ok, isRecord } from "../task";
 import type { Result, Task, TaskStatus, TaskVersionInput } from "../task";
 import { validateBulkTasks } from "./repository-validation";
 import type { RepositoryError, TaskOrderInput, TaskRepository } from "./task-repository";
@@ -13,7 +13,6 @@ export const TASK_COLUMN_NAMES = [
   "description",
   "status",
   "working",
-  "project",
   '"order"',
   "version",
   "created_at",
@@ -26,7 +25,7 @@ const TASK_PLACEHOLDERS = TASK_COLUMN_NAMES.map(() => "?").join(", ");
 export function toTask(value: unknown): Task | undefined {
   if (!isRecord(value)) return undefined;
 
-  const { id, owner_id, title, description, status, working, project, order, version, created_at, updated_at } =
+  const { id, owner_id, title, description, status, working, order, version, created_at, updated_at } =
     value;
 
   if (
@@ -36,7 +35,6 @@ export function toTask(value: unknown): Task | undefined {
     typeof description !== "string" ||
     !isTaskStatus(status) ||
     (working !== 0 && working !== 1) ||
-    !isTaskProject(project) ||
     typeof order !== "number" ||
     typeof version !== "number" ||
     typeof created_at !== "string" ||
@@ -52,7 +50,6 @@ export function toTask(value: unknown): Task | undefined {
     description,
     status,
     working: working === 1,
-    project,
     order,
     version,
     created_at,
@@ -73,9 +70,7 @@ export function createD1TaskRepository(db: D1Database): TaskRepository {
     remove: (id, owner_id, version) => removeTask(db, id, owner_id, version),
     move: (inputs) => moveTasks(db, inputs),
     bulkUpdateStatus: (inputs, status) => bulkUpdateStatus(db, inputs, status),
-    bulkUpdateProject: (inputs, project) => bulkUpdateProject(db, inputs, project),
     bulkRemove: (inputs) => bulkRemove(db, inputs),
-    clearProject: (projectId) => clearProject(db, projectId),
   };
 }
 
@@ -113,32 +108,6 @@ async function bulkUpdateStatus(
     (task, updatedAt) => [status, updatedAt, task.id, OWNER_ID, task.version],
     (tasks, updatedAt) => changeTaskStatuses(tasks, status, updatedAt),
   );
-}
-
-async function bulkUpdateProject(
-  db: D1Database,
-  inputs: readonly TaskVersionInput[],
-  project: string | null,
-): Promise<Result<Task[], RepositoryError>> {
-  return bulkUpdateTasks(
-    db,
-    inputs,
-    "UPDATE tasks SET project = ?, version = version + 1, updated_at = ? WHERE id = ? AND owner_id = ? AND version = ?",
-    (task, updatedAt) => [project, updatedAt, task.id, OWNER_ID, task.version],
-    (tasks, updatedAt) => changeTaskProjects(tasks, project, updatedAt),
-  );
-}
-
-async function clearProject(
-  db: D1Database,
-  projectId: string,
-): Promise<Result<number, RepositoryError>> {
-  const result = await db
-    .prepare("UPDATE tasks SET project = NULL WHERE project = ? AND owner_id = ?")
-    .bind(projectId, OWNER_ID)
-    .run();
-  if (!result.success) return err({ code: "NOT_FOUND" });
-  return ok(result.meta.changes ?? 0);
 }
 
 async function listTasks(db: D1Database): Promise<Result<Task[], RepositoryError>> {
@@ -179,7 +148,6 @@ async function insertTask(db: D1Database, task: Task): Promise<Result<Task, Repo
       task.description,
       task.status,
       task.working ? 1 : 0,
-      task.project,
       task.order,
       task.version,
       task.created_at,
@@ -194,14 +162,13 @@ async function updateTask(db: D1Database, task: Task): Promise<Result<Task, Repo
   const updatedAt = new Date().toISOString();
   const result = await db
     .prepare(
-      'UPDATE tasks SET title = ?, description = ?, status = ?, working = ?, project = ?, "order" = ?, version = version + 1, updated_at = ? WHERE id = ? AND owner_id = ? AND version = ?',
+      'UPDATE tasks SET title = ?, description = ?, status = ?, working = ?, "order" = ?, version = version + 1, updated_at = ? WHERE id = ? AND owner_id = ? AND version = ?',
     )
     .bind(
       task.title,
       task.description,
       task.status,
       task.working ? 1 : 0,
-      task.project,
       task.order,
       updatedAt,
       task.id,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import app from "../src/index";
 import { SESSION_COOKIE_NAME, createSession } from "../src/auth";
-import { TASK_DESCRIPTION_MAX_CODE_POINTS } from "../src/task";
+import { DS_MEMO_CONTENT_MAX_CODE_POINTS } from "../src/ds-memo";
 
 const SECRET = "markdown-api-test-secret";
 
@@ -72,7 +72,7 @@ describe("Markdown preview API", () => {
   });
 
   it("rejects text longer than the description limit", async () => {
-    const response = await request(JSON.stringify({ text: "a".repeat(TASK_DESCRIPTION_MAX_CODE_POINTS + 1) }));
+    const response = await request(JSON.stringify({ text: "a".repeat(DS_MEMO_CONTENT_MAX_CODE_POINTS + 1) }));
     const body: { code: string } = await response.json();
 
     expect(response.status).toBe(400);
@@ -80,7 +80,7 @@ describe("Markdown preview API", () => {
   });
 
   it("accepts text at the description limit", async () => {
-    const response = await request(JSON.stringify({ text: "a".repeat(TASK_DESCRIPTION_MAX_CODE_POINTS) }));
+    const response = await request(JSON.stringify({ text: "a".repeat(DS_MEMO_CONTENT_MAX_CODE_POINTS) }));
 
     expect(response.status).toBe(200);
   });

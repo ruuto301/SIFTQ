@@ -3,16 +3,20 @@ import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { authenticatedRequest } from "../helpers/authenticated-request";
 import { taskFixture } from "../helpers/task-fixture";
 import { createMemoryTaskRepository } from "../helpers/memory-task-repository";
+import { createMemoryDsMemoRepository } from "../../src/preview/MemoryDsMemoRepository";
 import type { TaskRepository } from "../../src/repository/task-repository";
+import type { DsMemoRepository } from "../../src/repository/ds-memo-repository";
 
 let repo: TaskRepository;
+let dsMemoRepo: DsMemoRepository;
 
 beforeEach(() => {
   repo = createMemoryTaskRepository();
+  dsMemoRepo = createMemoryDsMemoRepository();
 });
 
 function request(path: string, init?: RequestInit) {
-  return authenticatedRequest(path, repo, init);
+  return authenticatedRequest(path, repo, init, dsMemoRepo);
 }
 
 async function seedDoTasks(count: number) {
@@ -46,7 +50,7 @@ describe("Task list page", () => {
     expect(body).toContain('name="q"');
     expect(body).toContain('value="is:do"');
     expect(body).toContain("Submit search");
-    expect(body).toContain('placeholder="見積もり is:do project:Yoriwake working:on"');
+    expect(body).toContain('placeholder="見積もり is:do working:on"');
   });
 
   it.each(["do", "done", "skip"] as const)("filters tasks by %s status", async (status) => {
@@ -78,32 +82,20 @@ describe("Task list page", () => {
     expect(emptyBody).toContain("該当するtaskはありません。");
   });
 
-  it("renders compact issues-like rows with project and status badges", async () => {
-    await repo.insert(taskFixture({ id: "task-1", status: "do", project: "Yoriwake" }));
+  it("renders compact issues-like rows with status badges", async () => {
+    await repo.insert(taskFixture({ id: "task-1", status: "do" }));
 
     const body = await (await request("/tasks")).text();
 
     expect(body).toContain('class="task-row"');
     expect(body).not.toContain("issue-number");
     expect(body).toContain("seed task");
-    expect(body).toContain("label label--project");
-    expect(body).toContain("#Yoriwake");
+    expect(body).not.toContain("label--project");
     expect(body).toContain("status--do");
     expect(body).toContain('data-version="1"');
     expect(body).toContain('data-task-select');
   });
 
-});
-
-describe("Task list project label", () => {
-  it("renders 未分類 for a task without a project", async () => {
-    await repo.insert(taskFixture({ id: "task-1", status: "do", project: null }));
-
-    const body = await (await request("/tasks")).text();
-
-    expect(body).toContain("label--project-none");
-    expect(body).toContain("未分類");
-  });
 });
 
 describe("Task list query UI", () => {
@@ -141,14 +133,14 @@ describe("Task list working and free text query", () => {
 
 describe("Task list status tabs", () => {
   it("keeps the other filters when switching status tabs", async () => {
-    const query = "is:do project:Yoriwake working:on 見積もり";
+    const query = "is:do working:on 見積もり";
     const body = await (await request(`/tasks?q=${encodeURIComponent(query)}`)).text();
 
     expect(body).toContain(
-      `href="/tasks?status=done&amp;working=on&amp;q=${encodeURIComponent("is:done project:Yoriwake working:on 見積もり")}"`,
+      `href="/tasks?status=done&amp;working=on&amp;q=${encodeURIComponent("is:done working:on 見積もり")}"`,
     );
     expect(body).toContain(
-      `href="/tasks?status=skip&amp;working=on&amp;q=${encodeURIComponent("is:skip project:Yoriwake working:on 見積もり")}"`,
+      `href="/tasks?status=skip&amp;working=on&amp;q=${encodeURIComponent("is:skip working:on 見積もり")}"`,
     );
   });
 
@@ -169,35 +161,11 @@ describe("Task list status tabs", () => {
     expect(workingOffBody).not.toContain('data-task-id="busy"');
   });
 
-  it("filters by project id and by unassigned", async () => {
-    await repo.insert(taskFixture({ id: "yoriwake", title: "yoriwake task", status: "do", project: "Yoriwake" }));
-    await repo.insert(taskFixture({ id: "affiliate", title: "affiliate task", status: "do", project: "affiliate" }));
-    await repo.insert(taskFixture({ id: "none", title: "none task", status: "do", project: null }));
-
-    const projectBody = await (await request("/tasks?q=is:do%20project:Yoriwake")).text();
-    expect(projectBody).toContain("yoriwake task");
-    expect(projectBody).not.toContain("affiliate task");
-    expect(projectBody).not.toContain("none task");
-
-    const noneBody = await (await request("/tasks?q=is:do%20project:none")).text();
-    expect(noneBody).toContain("none task");
-    expect(noneBody).not.toContain("yoriwake task");
-    expect(noneBody).not.toContain("affiliate task");
-  });
-
   it("keeps a valid query when navigating labels", async () => {
     const body = await (await request("/tasks?q=is:do%20working:on")).text();
 
     expect(body).toContain('href="/tasks?status=do&amp;q=is%3Ado"');
     expect(body).toContain('href="/tasks?status=do&amp;working=on&amp;q=is%3Ado%20working%3Aon"');
-  });
-
-  it("offers project choices in the labels menu", async () => {
-    const body = await (await request("/tasks?q=is:do")).text();
-
-    expect(body).toContain("Projects");
-    expect(body).toContain('href="/tasks?status=do&amp;q=is%3Ado%20project%3AYoriwake"');
-    expect(body).toContain('href="/tasks?status=do&amp;q=is%3Ado%20project%3Anone"');
   });
 
   it("keeps a valid query in pagination links", async () => {
@@ -389,11 +357,11 @@ describe("Task creation", () => {
     const listed = await repo.list();
     if (!listed.ok) throw new Error("expected task list");
     expect(listed.value).toEqual(
-      expect.arrayContaining([expect.objectContaining({ title: "Buy milk", project: null })]),
+      expect.arrayContaining([expect.objectContaining({ title: "Buy milk" })]),
     );
   });
 
-  it("creates a task with the selected status and project", async () => {
+  it("creates a task with the selected status", async () => {
     const response = await request("/tasks", {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -401,7 +369,6 @@ describe("Task creation", () => {
         title: "Plan",
         description: "",
         status: "done",
-        project: "affiliate",
       }).toString(),
     });
     expect(response.status).toBe(201);
@@ -410,52 +377,24 @@ describe("Task creation", () => {
     if (!listed.ok) throw new Error("expected task list");
     expect(listed.value).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ title: "Plan", status: "done", project: "affiliate" }),
+        expect.objectContaining({ title: "Plan", status: "done" }),
       ]),
     );
-  });
-
-  it("rejects an unknown project on create", async () => {
-    const response = await request("/tasks", {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ title: "Plan", description: "", project: "missing" }).toString(),
-    });
-
-    expect(response.status).toBe(200);
-    expect(await response.text()).toContain("Unknown project.");
-    const listed = await repo.list();
-    if (!listed.ok) throw new Error("expected task list");
-    expect(listed.value).toEqual([]);
   });
 
 });
 
 describe("New task page", () => {
-  it("renders the new task page with cancel and a project select", async () => {
-    const body = await (await request("/tasks/new?project=affiliate&status=done")).text();
+  it("renders the new task page with cancel", async () => {
+    const body = await (await request("/tasks/new?status=done")).text();
 
     expect(body).toContain("New task");
     expect(body).toContain("Cancel");
     expect(body).toContain("Create");
     expect(body).toContain('data-task-form="new"');
     expect(body).toContain("status status--done");
-    expect(body).toContain('name="project"');
-    expect(body).toContain('<option value="affiliate" selected');
-    expect(body).toContain("未分類");
+    expect(body).not.toContain('name="project"');
     expect(body).not.toContain('name="area"');
-  });
-
-  it("defaults the project to 未分類 when the query omits it", async () => {
-    const body = await (await request("/tasks/new?status=do")).text();
-
-    expect(body).toContain('<option value="" selected');
-  });
-
-  it("ignores an unknown project query on the new task page", async () => {
-    const body = await (await request("/tasks/new?project=missing")).text();
-
-    expect(body).toContain('<option value="" selected');
   });
 });
 
@@ -472,12 +411,6 @@ describe("Task creation origin tracking", () => {
     const body = await (await request("/tasks")).text();
 
     expect(body).toContain('href="/tasks/new"');
-  });
-
-  it("carries the searched project into the New task link", async () => {
-    const body = await (await request("/tasks?q=is:do%20project:Yoriwake")).text();
-
-    expect(body).toContain('href="/tasks/new?project=Yoriwake"');
   });
 });
 
@@ -562,7 +495,7 @@ describe("Task detail Cancel destination (issue 546)", () => {
 
 describe("Task detail and metadata menus", () => {
   it("renders detail and status menu fragments", async () => {
-    await repo.insert(taskFixture({ id: "task-1", project: "Yoriwake", status: "do" }));
+    await repo.insert(taskFixture({ id: "task-1", status: "do" }));
 
     const detail = await request("/tasks/task-1");
     expect(detail.status).toBe(200);
@@ -580,72 +513,39 @@ describe("Task detail and metadata menus", () => {
   });
 
   it("renders popovers with selected and suggestion groups", async () => {
-    await repo.insert(taskFixture({ id: "task-1", project: "Yoriwake", status: "do" }));
+    await repo.insert(taskFixture({ id: "task-1", status: "do" }));
 
     const statusBody = await (await request("/tasks/task-1/status/menu")).text();
     expect(statusBody).toContain("Apply status to this task");
     expect(statusBody).toContain("Selected status");
     expect(statusBody).toContain("Suggestions");
     expect(statusBody).toContain('hx-target="#task-meta"');
-    expect(statusBody).toContain('aria-label="Project"');
+    expect(statusBody).not.toContain('aria-label="Project"');
   });
 
-  it.each([
-    ["status", "done", "/tasks/task-1/status"],
-    ["project", "affiliate", "/tasks/task-1/project"],
-  ])("refreshes the form version after changing %s", async (_kind, value, path) => {
+  it("refreshes the form version after changing status", async () => {
     await repo.insert(taskFixture({ id: "task-1", version: 3 }));
 
-    const response = await request(path, {
+    const response = await request("/tasks/task-1/status", {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ [_kind]: value, version: "3" }).toString(),
+      body: new URLSearchParams({ status: "done", version: "3" }).toString(),
     });
     const body = await response.text();
 
     expect(response.status).toBe(200);
     expect(body).toContain('id="task-version" type="hidden" name="version" value="4" hx-swap-oob="true"');
   });
-
-  it("rejects an unknown project from the detail metadata", async () => {
-    await repo.insert(taskFixture({ id: "task-1", version: 3 }));
-
-    const response = await request("/tasks/task-1/project", {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ project: "missing", version: "3" }).toString(),
-    });
-
-    expect(response.status).toBe(400);
-  });
-});
-
-describe("BDD-TM-006: DS project groups", () => {
-  it("groups the status-filtered tasks by project with 未分類 last", async () => {
-    await repo.insert(taskFixture({ id: "yoriwake-1", title: "yoriwake task", status: "do", project: "Yoriwake" }));
-    await repo.insert(taskFixture({ id: "affiliate-1", title: "affiliate task", status: "do", project: "affiliate" }));
-    await repo.insert(taskFixture({ id: "none-1", title: "none task", status: "do", project: null }));
-    await repo.insert(taskFixture({ id: "done-1", title: "done task", status: "done", project: "affiliate" }));
-
-    const response = await request("/ds");
-    const body = await response.text();
-
-    expect(response.status).toBe(200);
-    expect(body).toContain('data-ds-group-id="Yoriwake"');
-    expect(body).toContain('data-ds-group-id="affiliate"');
-    expect(body).toContain('data-ds-group-id=""');
-    expect(body).toContain("未分類");
-    expect(body).toContain("yoriwake task");
-    expect(body).not.toContain("done task");
-    const yoriwakeGroup = body.indexOf('data-ds-group-id="Yoriwake"');
-    const noneGroup = body.indexOf('data-ds-group-id=""');
-    expect(noneGroup).toBeGreaterThan(yoriwakeGroup);
-  });
 });
 
 describe("BDD-TM-006: DS description preview tabs", () => {
   it("defaults a markdown description to プレビュー", async () => {
-    await repo.insert(taskFixture({ id: "ds-1", title: "ds task", description: "**bold**" }));
+    dsMemoRepo = createMemoryDsMemoRepository({
+      owner_id: "local",
+      content: "**bold**",
+      version: 1,
+      updated_at: "2026-01-01T00:00:00.000Z",
+    });
 
     const body = await (await request("/ds")).text();
 
@@ -659,8 +559,6 @@ describe("BDD-TM-006: DS description preview tabs", () => {
   });
 
   it("defaults an empty description to 編集", async () => {
-    await repo.insert(taskFixture({ id: "ds-2", title: "empty task", description: "" }));
-
     const body = await (await request("/ds")).text();
 
     expect(body).toContain('data-description-tabs="true" data-default-tab="edit"');
@@ -784,7 +682,7 @@ describe("description image paste dedupe (BDD-TM-052)", () => {
 describe("description image sizing (BDD-TM-051)", () => {
   it("caps description images and ships the lightbox", async () => {
     const css = await (await request("/styles.css")).text();
-    const script = await (await request("/ds.js")).text();
+    const script = await (await request("/description-editor.js")).text();
 
     expect(css).toMatch(/\.description-preview img,[\s\S]*?max-height: 180px/);
     expect(css).toMatch(/\.description-preview img,[\s\S]*?max-width: min\(100%, 300px\)/);

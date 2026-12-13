@@ -3,9 +3,8 @@ import app from "../src/index";
 import { SESSION_COOKIE_NAME, createSession } from "../src/auth";
 import { createMemoryOAuthRepository } from "../src/preview/MemoryOAuthRepository";
 import { createMemoryTaskRepository } from "../src/preview/MemoryTaskRepository";
-import { createMemoryProjectRepository } from "../src/preview/MemoryProjectRepository";
+import { createMemoryDsMemoRepository } from "../src/preview/MemoryDsMemoRepository";
 import { createMemoryIdeaRepository } from "../src/preview/MemoryIdeaRepository";
-import { PREVIEW_PROJECTS } from "../src/preview/projects";
 import { taskFixture } from "./helpers/task-fixture";
 import type { Env } from "../src/app-env";
 import type { OAuthRepository } from "../src/repository/oauth-repository";
@@ -19,7 +18,7 @@ function bindings(oauth: OAuthRepository): Env {
     SESSION_SECRET: SECRET,
     OAUTH_REPOSITORY: oauth,
     TASK_REPOSITORY: createMemoryTaskRepository([taskFixture({ id: "a", title: "alpha", order: 1 })]),
-    PROJECT_REPOSITORY: createMemoryProjectRepository(PREVIEW_PROJECTS),
+    DS_MEMO_REPOSITORY: createMemoryDsMemoRepository(),
     IDEA_REPOSITORY: createMemoryIdeaRepository(),
   };
 }

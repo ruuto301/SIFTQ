@@ -5,7 +5,7 @@ import { htmlPageIds, pageEntities, screenByFile } from "../../src/screens";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
-const ENTITIES = new Set(["tasks", "ideas"]);
+const ENTITIES = new Set(["tasks", "ideas", "ds_memos"]);
 const HTTP_VERBS = new Set(["GET", "POST", "PATCH", "DELETE", "PUT"]);
 
 const HTML_PAGE_IDS = htmlPageIds();
@@ -67,6 +67,7 @@ const API_ACTIONS: Record<string, { suffix: string; operation: string }> = {
   "GET:param": { suffix: "get", operation: "get" },
   "POST:empty": { suffix: "create", operation: "create" },
   "PATCH:param": { suffix: "patch", operation: "patch" },
+  "PUT:empty": { suffix: "update", operation: "update" },
   "DELETE:param": { suffix: "delete", operation: "delete" },
 };
 

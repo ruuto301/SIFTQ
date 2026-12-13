@@ -5,7 +5,7 @@ import { isArgs } from "../mcp/schema";
 import type { ToolContext } from "../mcp/types";
 import { oauthChallenge, recordMcpAudit, verifyMcpToken } from "../oauth";
 import type { TaskRepository } from "../repository/task-repository";
-import type { ProjectRepository } from "../repository/project-repository";
+import type { DsMemoRepository } from "../repository/ds-memo-repository";
 
 type RepositoryFactory<T> = (c: Context<AppEnv>) => T;
 
@@ -108,7 +108,7 @@ export function mcpUnauthorized(c: Context<AppEnv>): Response {
 export function registerMcpRoutes(
   app: Hono<AppEnv>,
   repository: RepositoryFactory<TaskRepository>,
-  projectRepository: RepositoryFactory<ProjectRepository>,
+  dsMemoRepository: RepositoryFactory<DsMemoRepository>,
 ) {
   app.get("/mcp", (c) => c.body(null, 405, { allow: "POST" }));
 
@@ -124,7 +124,7 @@ export function registerMcpRoutes(
     const ctx: ToolContext = {
       env: c.env,
       tasks: repository(c),
-      projects: projectRepository(c),
+      dsMemos: dsMemoRepository(c),
     };
     try {
       return await handleRpc(c, body, ctx, info.clientId, info.scopes);

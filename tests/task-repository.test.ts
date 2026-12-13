@@ -133,7 +133,6 @@ function expectInsertExecution(execution: Execution | undefined, task: Task): vo
     task.description,
     task.status,
     0,
-    task.project,
     task.order,
     task.version,
     task.created_at,
@@ -159,7 +158,7 @@ const unusedD1Database = {
   },
 } satisfies D1Database;
 
-const repositoryMethods = ["bulkRemove", "bulkUpdateProject", "bulkUpdateStatus", "clearProject", "find", "insert", "list", "move", "remove", "update"];
+const repositoryMethods = ["bulkRemove", "bulkUpdateStatus", "find", "insert", "list", "move", "remove", "update"];
 
 describe("TaskRepository contract", () => {
   it("inserts and reads a task through the in-memory double", async () => {
@@ -218,17 +217,6 @@ describe("TaskRepository contract", () => {
     const updated = await updateRepository.update(task);
 
     expect(updated).toEqual({ ok: false, error: { code: "CONFLICT" } });
-  });
-
-  it("writes the project column on update", async () => {
-    const database = new RecordingD1Database([1]);
-    const repository = createD1TaskRepository(database);
-
-    const updated = await repository.update(taskFixture({ id: "task-1", project: "dsh", version: 1 }));
-
-    expect(updated.ok).toBe(true);
-    expect(database.executions[0]?.query).toContain("project = ?");
-    expect(database.executions[0]?.values).toContain("dsh");
   });
 });
 
