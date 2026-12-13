@@ -34,17 +34,19 @@
     "md2idx": "^0.3.0",
     "puppeteer": "^25.16.0",
     "typescript": "^5.9.3",
-    "vite": "npm:@voidzero-dev/vite-plus-core@1.4.0",
-    "vite-plus": "1.4.0",
-    "vitest": "5.0.5",
+    "vite": "npm:@voidzero-dev/vite-plus-core@1.5.1",
+    "vite-plus": "1.5.1",
+    "vitest": "5.1.0",
     "wrangler": "^4.156.2"
   },
   "overrides": {
-    "vite": "npm:@voidzero-dev/vite-plus-core@1.4.0",
-    "vitest": "5.0.5",
-    "dompurify": "^3.4.17",
+    "vite": "npm:@voidzero-dev/vite-plus-core@1.5.1",
+    "vitest": "5.1.0",
+    "dompurify": "^3.5.0",
     "brace-expansion": "^5.0.12",
-    "tinypool": "^2.1.2"
+    "tinypool": "^2.1.2",
+    "cross-spawn": "^7.1.1",
+    "ws": "^8.23.0"
   },
   "trustedDependencies": [
     "esbuild",
