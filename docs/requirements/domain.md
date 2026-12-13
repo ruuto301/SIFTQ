@@ -12,19 +12,14 @@
 | `title` | `Title` 値オブジェクト | list、detail に表示する。 |
 | `description` | `Description` 値オブジェクト | detail と new task で入力・編集する。http/https URL は編集領域内でリンクとして表示するが、保存値はプレーンテキストとする。 |
 | `status` | `do` / `done` / `skip` | 進行状態。list の表示可否を決める。 |
-| `project` | `projects.id` または未設定 | タスクの分類先。1 タスクにつき 1 project を持つ。 |
 | `order` | number | owner 全体の表示順。 |
 | `working` | boolean | 作業中かどうか。`status` と直交する。 |
 
-## Project
+## DsMemo
 
-- `Project` は task の分類先である。
-- 属性は `id`、`name`、`path`、`sort_order`、`archived` とする。
-- `id` は英数字と `-` `_` からなる最大 64 文字の文字列とする（INV-TM-002）。
-- `sort_order` の昇順で表示する。
-- task は `project` に `projects.id` を持つか、未設定（unassigned）とする。
-- 未知の `project` は指定できない。
-- task に表示する project ラベルは `#<id>`、未設定は `未分類` とする。
+- `DsMemo` は 1 ユーザー 1 メモの入力バッファである。
+- 属性は `owner_id`、`content`、`version`、`updated_at` とする。
+- `version` による楽観ロックで更新し、不一致時は `CONFLICT` とする。
 
 ## Idea
 
@@ -39,7 +34,7 @@
 
 ## Idea と Task の相互移動
 
-- Idea から Task へ移動すると、title と description を引き継ぎ、`status = do`、`project = 未設定`、`working = false` の Task を末尾に作成して元の Idea を削除する。
+- Idea から Task へ移動すると、title と description を引き継ぎ、`status = do`、`working = false` の Task を末尾に作成して元の Idea を削除する。
 - Task から Idea へ移動すると、title と description を引き継ぎ、`pinned = false` の Idea を unpinned の末尾に作成して元の Task を version 付きで削除する。
 - 移動は移動先の作成後に元を削除する。元の削除に失敗した場合は移動先を削除して元を残す。
 - Idea は version を持たないため、削除時は最新の Idea を対象にする。
@@ -74,7 +69,6 @@
 | ID | 不変条件 |
 | --- | --- |
 | INV-TM-001 | `status` は `do` / `done` / `skip` のいずれかである。 |
-| INV-TM-002 | `project` は `projects.id` のいずれか、または未設定である。 |
 | INV-TM-003 | `working` は `status` と直交し、終了時も自動解除しない。 |
 | INV-TM-004 | `order` は `owner_id` 内で連番を保つ。 |
 | INV-TM-005 | `title` の長さはUnicodeコードポイント数で1以上256以下とする。 |
@@ -82,9 +76,6 @@
 
 ## 状態遷移ルール
 
-- `status` と `project` は分離する。
-- `status` を `done` または `skip` に変更しても `project` は変更しない。
-- `project` 変更は detail の Project 選択から行う。
 - `status` 変更は detail の status popover から行う。
 - task list は選択した status の task だけを表示する。選択肢は `do / done / skip` とし、初期値は `do` とする。
 - task list の status 選択は再表示可能な状態として扱い、`/tasks?status=<status>` で保持する。

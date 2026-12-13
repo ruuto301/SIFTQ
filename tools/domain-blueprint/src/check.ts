@@ -11,6 +11,7 @@ const API_SUCCESS_BY_METHOD: Record<string, number[]> = {
   GET: [200],
   POST: [200, 201],
   PATCH: [200],
+  PUT: [200],
   DELETE: [204],
 };
 const HTML_SUCCESS_BY_METHOD: Record<string, number[]> = {

@@ -72,13 +72,6 @@
             "INV-TM-003"
           ]
         },
-        "project": {
-          "domain": "string",
-          "note": "projects.id または未設定（NULL）",
-          "rules": [
-            "INV-TM-002"
-          ]
-        },
         "order": {
           "domain": "number",
           "note": "owner_id 内の表示順"
@@ -97,18 +90,21 @@
         "INV-TM-004"
       ]
     },
-    "projects": {
-      "description": "タスクの分類先。sort_order の昇順で表示する。",
+    "ds_memos": {
+      "description": "DS 画面の単一メモ。1ユーザー1メモで楽観ロックする。",
       "attributes": {
-        "id": {
+        "owner_id": {
           "domain": "string",
           "pk": true
         },
-        "name": {
+        "content": {
           "domain": "string"
         },
-        "sort_order": {
+        "version": {
           "domain": "number"
+        },
+        "updated_at": {
+          "domain": "datetime"
         }
       }
     },
@@ -184,13 +180,6 @@
           "entity": "tasks",
           "changes": {
             "status": "do"
-          }
-        },
-        {
-          "name": "プロジェクトを決める",
-          "entity": "tasks",
-          "changes": {
-            "project": "プロジェクトIDまたは未設定"
           }
         },
         {
@@ -277,8 +266,7 @@
     "P02": {
       "name": "Task list",
       "entities": [
-        "tasks",
-        "projects"
+        "tasks"
       ],
       "onLoad": "html_tasks_page",
       "references": [
@@ -287,15 +275,13 @@
       "actions": [
         "filter",
         "bulk",
-        "project",
         "delete"
       ]
     },
     "P03": {
       "name": "Task detail",
       "entities": [
-        "tasks",
-        "projects"
+        "tasks"
       ],
       "onLoad": "html_task_page",
       "references": [
@@ -303,15 +289,13 @@
       ],
       "actions": [
         "edit",
-        "save",
-        "select-project"
+        "save"
       ]
     },
     "P04": {
       "name": "New task",
       "entities": [
-        "tasks",
-        "projects"
+        "tasks"
       ],
       "onLoad": "html_new_task_page",
       "references": [
@@ -319,7 +303,6 @@
       ],
       "actions": [
         "create",
-        "select-project",
         "cancel"
       ]
     },
@@ -330,6 +313,20 @@
       ],
       "actions": [
         "select-status"
+      ]
+    },
+    "P10": {
+      "name": "DS",
+      "entities": [
+        "ds_memos"
+      ],
+      "onLoad": "html_ds_page",
+      "references": [
+        "ds_list"
+      ],
+      "actions": [
+        "edit",
+        "save"
       ]
     },
     "P14": {
@@ -440,12 +437,6 @@
       "call": "html_tasks_working"
     },
     {
-      "from": "P03",
-      "on": "Project 選択",
-      "to": "P03",
-      "call": "html_tasks_project"
-    },
-    {
       "from": "P04",
       "on": "Status 押下",
       "to": "P05"
@@ -485,15 +476,15 @@
     },
     {
       "from": "P02",
-      "on": "bulk project 変更",
-      "to": "P02",
-      "call": "tasks_bulk_project"
-    },
-    {
-      "from": "P02",
       "on": "bulk 削除",
       "to": "P02",
       "call": "tasks_bulk_delete"
+    },
+    {
+      "from": "P10",
+      "on": "DS メモ保存",
+      "to": "P10",
+      "call": "ds_update"
     },
     {
       "from": "P14",

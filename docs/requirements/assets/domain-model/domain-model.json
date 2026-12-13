@@ -72,13 +72,6 @@
             "INV-TM-003"
           ]
         },
-        "project": {
-          "domain": "string",
-          "note": "projects.id または未設定（NULL）",
-          "rules": [
-            "INV-TM-002"
-          ]
-        },
         "order": {
           "domain": "number",
           "note": "owner_id 内の表示順"
@@ -97,18 +90,21 @@
         "INV-TM-004"
       ]
     },
-    "projects": {
-      "description": "タスクの分類先。sort_order の昇順で表示する。",
+    "ds_memos": {
+      "description": "DS 画面の単一メモ。1ユーザー1メモで楽観ロックする。",
       "attributes": {
-        "id": {
+        "owner_id": {
           "domain": "string",
           "pk": true
         },
-        "name": {
+        "content": {
           "domain": "string"
         },
-        "sort_order": {
+        "version": {
           "domain": "number"
+        },
+        "updated_at": {
+          "domain": "datetime"
         }
       }
     },
@@ -187,8 +183,7 @@
     "P02": {
       "name": "Task list",
       "entities": [
-        "tasks",
-        "projects"
+        "tasks"
       ],
       "onLoad": "html_tasks_page",
       "references": [
@@ -197,15 +192,13 @@
       "actions": [
         "filter",
         "bulk",
-        "project",
         "delete"
       ]
     },
     "P03": {
       "name": "Task detail",
       "entities": [
-        "tasks",
-        "projects"
+        "tasks"
       ],
       "onLoad": "html_task_page",
       "references": [
@@ -213,15 +206,13 @@
       ],
       "actions": [
         "edit",
-        "save",
-        "select-project"
+        "save"
       ]
     },
     "P04": {
       "name": "New task",
       "entities": [
-        "tasks",
-        "projects"
+        "tasks"
       ],
       "onLoad": "html_new_task_page",
       "references": [
@@ -229,7 +220,6 @@
       ],
       "actions": [
         "create",
-        "select-project",
         "cancel"
       ]
     },
@@ -240,6 +230,20 @@
       ],
       "actions": [
         "select-status"
+      ]
+    },
+    "P10": {
+      "name": "DS",
+      "entities": [
+        "ds_memos"
+      ],
+      "onLoad": "html_ds_page",
+      "references": [
+        "ds_list"
+      ],
+      "actions": [
+        "edit",
+        "save"
       ]
     },
     "P14": {
@@ -285,6 +289,44 @@
       "path": "/logout",
       "operation": "logout",
       "success": 302
+    },
+    "ds_list": {
+      "kind": "api",
+      "method": "GET",
+      "path": "/api/ds",
+      "operation": "list",
+      "success": 200,
+      "errors": [
+        {
+          "status": 500,
+          "code": "DATABASE_ERROR"
+        }
+      ]
+    },
+    "ds_update": {
+      "kind": "api",
+      "method": "PUT",
+      "path": "/api/ds",
+      "operation": "update",
+      "success": 200,
+      "errors": [
+        {
+          "status": 400,
+          "code": "INVALID_CONTENT"
+        },
+        {
+          "status": 400,
+          "code": "INVALID_VERSION"
+        },
+        {
+          "status": 409,
+          "code": "CONFLICT"
+        },
+        {
+          "status": 500,
+          "code": "DATABASE_ERROR"
+        }
+      ]
     },
     "ideas_notes": {
       "kind": "api",
@@ -741,10 +783,6 @@
           "code": "INVALID_TITLE"
         },
         {
-          "status": 400,
-          "code": "INVALID_PROJECT"
-        },
-        {
           "status": 500
         }
       ]
@@ -786,32 +824,6 @@
         {
           "status": 400,
           "code": "INVALID_STATUS"
-        },
-        {
-          "status": 404,
-          "code": "NOT_FOUND"
-        },
-        {
-          "status": 409,
-          "code": "CONFLICT"
-        }
-      ]
-    },
-    "tasks_bulk_project": {
-      "kind": "api",
-      "method": "PATCH",
-      "path": "/api/tasks/bulk/project",
-      "operation": "bulk-project",
-      "success": 200,
-      "entity": "tasks",
-      "errors": [
-        {
-          "status": 400,
-          "code": "INVALID_BULK_INPUT"
-        },
-        {
-          "status": 400,
-          "code": "INVALID_PROJECT"
         },
         {
           "status": 404,
@@ -867,10 +879,6 @@
         },
         {
           "status": 400,
-          "code": "INVALID_PROJECT"
-        },
-        {
-          "status": 400,
           "code": "INVALID_WORKING"
         },
         {
@@ -906,98 +914,6 @@
         {
           "status": 409,
           "code": "CONFLICT"
-        }
-      ]
-    },
-    "projects_list": {
-      "kind": "api",
-      "method": "GET",
-      "path": "/api/projects",
-      "operation": "list",
-      "success": 200,
-      "errors": [
-        {
-          "status": 500
-        }
-      ]
-    },
-    "projects_create": {
-      "kind": "api",
-      "method": "POST",
-      "path": "/api/projects",
-      "operation": "create",
-      "success": 201,
-      "errors": [
-        {
-          "status": 400,
-          "code": "INVALID_INPUT"
-        },
-        {
-          "status": 409,
-          "code": "CONFLICT"
-        },
-        {
-          "status": 500
-        }
-      ]
-    },
-    "projects_patch": {
-      "kind": "api",
-      "method": "PATCH",
-      "path": "/api/projects/{id}",
-      "operation": "patch",
-      "success": 200,
-      "errors": [
-        {
-          "status": 400,
-          "code": "INVALID_INPUT"
-        },
-        {
-          "status": 404,
-          "code": "NOT_FOUND"
-        },
-        {
-          "status": 500
-        }
-      ]
-    },
-    "projects_delete": {
-      "kind": "api",
-      "method": "DELETE",
-      "path": "/api/projects/{id}",
-      "operation": "delete",
-      "success": 204,
-      "errors": [
-        {
-          "status": 404,
-          "code": "NOT_FOUND"
-        },
-        {
-          "status": 500
-        }
-      ]
-    },
-    "projects_reorder": {
-      "kind": "api",
-      "method": "POST",
-      "path": "/api/projects/reorder",
-      "operation": "reorder",
-      "success": 200,
-      "errors": [
-        {
-          "status": 400,
-          "code": "INVALID_INPUT"
-        },
-        {
-          "status": 400,
-          "code": "INVALID_ORDER"
-        },
-        {
-          "status": 400,
-          "code": "INVALID_PROJECT"
-        },
-        {
-          "status": 500
         }
       ]
     },
@@ -1075,25 +991,6 @@
         }
       ]
     },
-    "html_tasks_project": {
-      "kind": "html",
-      "method": "POST",
-      "path": "/tasks/{id}/project",
-      "operation": "project",
-      "success": 200,
-      "entity": "tasks",
-      "errors": [
-        {
-          "status": 400
-        },
-        {
-          "status": 404
-        },
-        {
-          "status": 409
-        }
-      ]
-    },
     "html_tasks_working": {
       "kind": "html",
       "method": "POST",
@@ -1119,14 +1016,7 @@
       "path": "/ds",
       "operation": "load",
       "success": 200,
-      "entity": "tasks"
-    },
-    "html_settings_page": {
-      "kind": "html",
-      "method": "GET",
-      "path": "/settings",
-      "operation": "load",
-      "success": 200
+      "entity": "ds_memos"
     }
   },
   "relations": [],
@@ -1209,12 +1099,6 @@
       "call": "html_tasks_working"
     },
     {
-      "from": "P03",
-      "on": "Project 選択",
-      "to": "P03",
-      "call": "html_tasks_project"
-    },
-    {
       "from": "P04",
       "on": "Status 押下",
       "to": "P05"
@@ -1254,15 +1138,15 @@
     },
     {
       "from": "P02",
-      "on": "bulk project 変更",
-      "to": "P02",
-      "call": "tasks_bulk_project"
-    },
-    {
-      "from": "P02",
       "on": "bulk 削除",
       "to": "P02",
       "call": "tasks_bulk_delete"
+    },
+    {
+      "from": "P10",
+      "on": "DS メモ保存",
+      "to": "P10",
+      "call": "ds_update"
     },
     {
       "from": "P14",
@@ -1322,42 +1206,7 @@
       "trigger": "POST",
       "view": "screen:P10",
       "gateway": "ds-scripts.ts",
-      "api": "tasks_create"
-    },
-    {
-      "screen": "P10",
-      "trigger": "POST",
-      "view": "screen:P10",
-      "gateway": "ds-scripts.ts",
-      "api": "tasks_bulk_project"
-    },
-    {
-      "screen": "P10",
-      "trigger": "POST",
-      "view": "screen:P10",
-      "gateway": "ds-scripts.ts",
-      "api": "tasks_reorder"
-    },
-    {
-      "screen": "P10",
-      "trigger": "POST",
-      "view": "screen:P10",
-      "gateway": "ds-scripts.ts",
-      "api": "projects_reorder"
-    },
-    {
-      "screen": "P10",
-      "trigger": "POST",
-      "view": "screen:P10",
-      "gateway": "ds-scripts.ts",
-      "api": "tasks_patch"
-    },
-    {
-      "screen": "P10",
-      "trigger": "POST",
-      "view": "screen:P10",
-      "gateway": "ds-scripts.ts",
-      "api": "tasks_delete"
+      "api": "ds_update"
     },
     {
       "screen": "P14",
@@ -1427,13 +1276,6 @@
       "trigger": "POST",
       "view": "screen:P02",
       "gateway": "task-list-scripts.ts",
-      "api": "tasks_bulk_project"
-    },
-    {
-      "screen": "P02",
-      "trigger": "POST",
-      "view": "screen:P02",
-      "gateway": "task-list-scripts.ts",
       "api": "tasks_bulk_delete"
     }
   ],
@@ -1447,13 +1289,6 @@
           "entity": "tasks",
           "changes": {
             "status": "do"
-          }
-        },
-        {
-          "name": "プロジェクトを決める",
-          "entity": "tasks",
-          "changes": {
-            "project": "プロジェクトIDまたは未設定"
           }
         },
         {

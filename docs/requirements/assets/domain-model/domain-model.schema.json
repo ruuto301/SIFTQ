@@ -222,7 +222,7 @@
       "required": ["kind", "method", "path", "operation", "success"],
       "properties": {
         "kind": { "enum": ["api", "html"] },
-        "method": { "enum": ["GET", "POST", "PATCH", "DELETE"] },
+        "method": { "enum": ["GET", "POST", "PATCH", "PUT", "DELETE"] },
         "path": { "type": "string", "pattern": "^/" },
         "operation": { "type": "string", "minLength": 1 },
         "entity": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
