@@ -280,6 +280,14 @@ describe("Description preview tabs", () => {
     expect(STYLES_CSS).toContain(".description-preview pre");
   });
 
+  it("sizes task-list checkboxes inline instead of inheriting full input width", () => {
+    const checkbox = cssBlock(/(?:^|\n)\.description-preview input\[type="checkbox"\]\s*\{[^}]*\}/);
+    expect(checkbox).toContain("width: 15px;");
+    expect(checkbox).toContain("height: 15px;");
+    expect(checkbox).toContain("padding: 0;");
+    expect(checkbox).toContain("border: 0;");
+  });
+
   it("sizes the DS description field around the tabs", () => {
     const field = cssBlock(/(?:^|\n)\.ds-task__description-field\s*\{[^}]*\}/);
     expect(field).toContain("flex: 1;");

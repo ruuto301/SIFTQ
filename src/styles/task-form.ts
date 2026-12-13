@@ -335,7 +335,15 @@ textarea {
 }
 
 .description-preview input[type="checkbox"] {
-  margin-right: 6px;
+  accent-color: #1f1f1f;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  height: 15px;
+  margin: 0 6px 0 0;
+  padding: 0;
+  vertical-align: -2px;
+  width: 15px;
 }
 
 /* The task form mirrors the contenteditable into a hidden textarea; the DS

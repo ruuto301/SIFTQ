@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { descriptionEditor, waitForPageSettle } from "./task-helpers";
+import { descriptionEditor, expectTaskListCheckboxesAligned, waitForPageSettle } from "./task-helpers";
 import type { Page } from "@playwright/test";
 
 /** Creates a task from the task list so the description is stored on the task. */
@@ -134,4 +134,21 @@ test("opens the DS description editor when the description is empty", async ({ p
   await expect(page.getByRole("tab", { name: "編集" })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator("#ds-description-editor")).toBeVisible();
   await expect(page.locator("[data-description-preview]")).toBeHidden();
+});
+
+test("aligns task list checkboxes inline to the left of text on DS", async ({ page }) => {
+  const title = `ds markdown checkbox ${Date.now()}`;
+  const markdown = [
+    "- [ ] これ",
+    "- [x] 完了",
+    "  - [ ] 入れ子",
+  ].join("\n");
+  await createTaskWithDescription(page, title, markdown);
+  await openTaskInDs(page, title);
+
+  const preview = page.locator("[data-description-preview]");
+  await expect(preview).toBeVisible();
+  const [first, , nested] = await expectTaskListCheckboxesAligned(preview);
+  if (!first || !nested) throw new Error("Expected 3 task list items");
+  expect(nested.checkbox.left).toBeGreaterThan(first.checkbox.left);
 });
