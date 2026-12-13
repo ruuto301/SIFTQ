@@ -1,4 +1,4 @@
-export type ActiveKey = "ideas" | "tasks" | "ds" | "settings";
+export type ActiveKey = "ideas" | "tasks" | "ds";
 
 type Nav = {
   label: string;
@@ -41,16 +41,10 @@ export const SCREENS: readonly Screen[] = [
   {
     path: "/ds",
     pageId: "html_ds_page",
-    entity: "tasks",
+    entity: "ds_memos",
     presentationId: "P10",
     clientFiles: ["ds-scripts.ts", "description-tabs-scripts.ts"],
     nav: { label: "DS", order: 3, activeKey: "ds" },
-  },
-  {
-    path: "/settings",
-    pageId: "html_settings_page",
-    clientFiles: ["settings-scripts.ts"],
-    nav: { label: "Settings", order: 4, activeKey: "settings" },
   },
   {
     path: "/ideas",

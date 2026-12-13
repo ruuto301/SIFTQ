@@ -39,9 +39,6 @@ body {
 
 /* Compact rows keep their density; the taller reading rhythm is for prose. */
 .task-row,
-.ds__task-item,
-.ds__group-head,
-.ds__task,
 .task-bulk-menu-items button,
 .task-label-menu a,
 .nav a,
@@ -260,18 +257,6 @@ a {
   width: max-content;
 }
 
-.label--project {
-  background: #e4e4e4;
-  border-color: #1f1f1f;
-  color: #303030;
-}
-
-.label--project-none {
-  background: #e4e4e4;
-  border-color: #bdbdbd;
-  color: #555555;
-}
-
 .task-card,
 .task-row {
   background: #d8d8d8;
@@ -365,14 +350,6 @@ a {
   content: "";
   height: 6px;
   width: 6px;
-}
-
-.project-select {
-  margin-bottom: 0;
-}
-
-.project-select--none {
-  color: #555555;
 }
 
 .matrix-menu {

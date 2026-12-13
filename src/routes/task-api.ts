@@ -13,17 +13,7 @@ import {
   tasksShiftedForFirstPlace,
 } from "../task";
 import type { DomainError, Result, Task, TaskStatus, TaskVersionInput } from "../task";
-import type { Project } from "../project";
-import {
-  applyProjectPatch,
-  isProjectId,
-  isProjectOrderValid,
-  nextProjectOrder,
-  parseProjectCreate,
-  parseProjectPatch,
-} from "../project";
 import type { TaskRepository } from "../repository/task-repository";
-import type { ProjectRepository } from "../repository/project-repository";
 import type { IdeaRepository } from "../repository/idea-repository";
 import { sortTasksByOrder } from "../task-list";
 import { parseVersion } from "../task-input";
@@ -33,13 +23,11 @@ import { problem, respondList } from "./api-helpers";
 
 type ApiEnv = { Bindings: Record<string, unknown> };
 type Repository<T extends ApiEnv> = (c: Context<T>) => TaskRepository;
-type ProjectRepositoryFactory<T extends ApiEnv> = (c: Context<T>) => ProjectRepository;
 type IdeaRepositoryFactory<T extends ApiEnv> = (c: Context<T>) => IdeaRepository;
 type ImageRepositoryFactory<T extends ApiEnv> = (c: Context<T>) => ImageRepository;
 
 type TaskDeps<T extends ApiEnv> = {
   repository: Repository<T>;
-  projectRepository: ProjectRepositoryFactory<T>;
 };
 
 function bulkProblem<T extends ApiEnv>(c: Context<T>, code: string) {
@@ -88,12 +76,10 @@ function createTaskAtBoundary({
   title,
   description,
   status,
-  project,
 }: {
   title: string;
   description: string;
   status?: TaskStatus;
-  project: string | null;
 }) {
   const now = new Date().toISOString();
   return createTask({
@@ -102,28 +88,9 @@ function createTaskAtBoundary({
     title,
     description,
     ...(status === undefined ? {} : { status }),
-    project,
     created_at: now,
     updated_at: now,
   });
-}
-
-type ApiProjectLookup =
-  | { ok: true; project: string | null }
-  | { ok: false; code: string };
-
-/** Resolves a requested project id against the project repository. */
-async function resolveApiProject<T extends ApiEnv>(
-  factory: ProjectRepositoryFactory<T>,
-  c: Context<T>,
-  value: unknown,
-): Promise<ApiProjectLookup> {
-  if (value === undefined || value === null) return { ok: true, project: null };
-  if (!isProjectId(value)) return { ok: false, code: "INVALID_PROJECT" };
-  const found = await factory(c).find(value);
-  if (!found.ok) return { ok: false, code: found.error.code };
-  if (!found.value) return { ok: false, code: "INVALID_PROJECT" };
-  return { ok: true, project: value };
 }
 
 type ApiTaskLookup =
@@ -194,15 +161,12 @@ async function createApiTask<T extends ApiEnv>(c: Context<T>, deps: TaskDeps<T>)
   const description = typeof body["description"] === "string" ? body["description"] : "";
   const status = body["status"];
   if (status !== undefined && !isTaskStatus(status)) return problem(c, 400, "INVALID_STATUS");
-  const project = await resolveApiProject(deps.projectRepository, c, body["project"]);
-  if (!project.ok) return problem(c, 400, project.code);
   const position = readCreatePosition(body["position"]);
   if (position === null) return problem(c, 400, "INVALID_INPUT");
   const created = createTaskAtBoundary({
     title,
     description,
     ...(status === undefined ? {} : { status }),
-    project: project.project,
   });
   if (!created.ok) return problem(c, 400, created.error.code);
   const listed = await deps.repository(c).list();
@@ -228,14 +192,6 @@ async function bulkStatusApiTasks<T extends ApiEnv>(c: Context<T>, deps: TaskDep
   return respondBulk(c, () => deps.repository(c).bulkUpdateStatus(input.inputs, status));
 }
 
-async function bulkProjectApiTasks<T extends ApiEnv>(c: Context<T>, deps: TaskDeps<T>) {
-  const input = await readApiBulkInput(c);
-  if (!input.ok) return problem(c, 400, input.code);
-  const project = await resolveApiProject(deps.projectRepository, c, input.body["project"]);
-  if (!project.ok) return problem(c, 400, project.code);
-  return respondBulk(c, () => deps.repository(c).bulkUpdateProject(input.inputs, project.project));
-}
-
 async function bulkDeleteApiTasks<T extends ApiEnv>(c: Context<T>, deps: TaskDeps<T>) {
   const input = await readApiBulkInput(c);
   if (!input.ok) return problem(c, 400, input.code);
@@ -254,11 +210,6 @@ async function patchApiTask<T extends ApiEnv>(
   if (!item.ok) return problem(c, item.status, item.code);
   const parsed = parseTaskPatch(item.body);
   if (!parsed.ok) return problem(c, 400, parsed.error.code);
-  if ("project" in parsed.value) {
-    const project = await resolveApiProject(deps.projectRepository, c, parsed.value.project);
-    if (!project.ok) return problem(c, 400, project.code);
-    parsed.value.project = project.project;
-  }
   const patched = applyTaskPatch(item.task, parsed.value);
   const updated = await deps.repository(c).update({ ...patched, version: item.version });
   if (!updated.ok) return problem(c, 409, updated.error.code);
@@ -307,130 +258,17 @@ function registerTaskRoutes<T extends ApiEnv>(
   app.post("/api/tasks", (c) => createApiTask(c, deps));
   app.post("/api/tasks/reorder", (c) => reorderApiTasks(c, deps));
   app.patch("/api/tasks/bulk/status", (c) => bulkStatusApiTasks(c, deps));
-  app.patch("/api/tasks/bulk/project", (c) => bulkProjectApiTasks(c, deps));
   app.delete("/api/tasks/bulk", (c) => bulkDeleteApiTasks(c, deps));
   app.patch("/api/tasks/:id", (c) => patchApiTask(c, deps, ideaRepository, imageRepository));
   app.delete("/api/tasks/:id", (c) => deleteApiTask(c, deps));
-}
-
-async function createApiProject<T extends ApiEnv>(
-  c: Context<T>,
-  projectRepository: ProjectRepositoryFactory<T>,
-) {
-  const body = await readJsonRecord(c);
-  if (body === null) return problem(c, 400, "INVALID_INPUT");
-  const input = parseProjectCreate(body);
-  if (!input.ok) return problem(c, 400, "INVALID_INPUT");
-
-  const listed = await projectRepository(c).list();
-  if (!listed.ok) return problem(c, 500, listed.error.code);
-  const created = await projectRepository(c).insert({
-    ...input.value,
-    sort_order: nextProjectOrder(listed.value),
-  });
-  if (!created.ok) {
-    return created.error.code === "CONFLICT"
-      ? problem(c, 409, "CONFLICT")
-      : problem(c, 500, created.error.code);
-  }
-  c.header("Location", `/api/projects/${created.value.id}`);
-  return c.json(created.value, 201);
-}
-
-/** Resolves `:id` to a stored project, or returns the problem response to send back. */
-async function requireApiProject<T extends ApiEnv>(
-  c: Context<T>,
-  projectRepository: ProjectRepositoryFactory<T>,
-): Promise<Project | Response> {
-  const id = c.req.param("id");
-  if (id === undefined || !isProjectId(id)) return problem(c, 404, "NOT_FOUND");
-  const found = await projectRepository(c).find(id);
-  if (!found.ok) return problem(c, 500, found.error.code);
-  if (!found.value) return problem(c, 404, "NOT_FOUND");
-  return found.value;
-}
-
-/** Runs `handle` with the stored project, or returns the problem response for `:id`. */
-function withApiProject<T extends ApiEnv>(
-  c: Context<T>,
-  projectRepository: ProjectRepositoryFactory<T>,
-  handle: (project: Project) => Promise<Response>,
-): Promise<Response> {
-  return requireApiProject(c, projectRepository).then((project) =>
-    project instanceof Response ? project : handle(project),
-  );
-}
-
-function patchApiProject<T extends ApiEnv>(
-  c: Context<T>,
-  projectRepository: ProjectRepositoryFactory<T>,
-) {
-  return withApiProject(c, projectRepository, async (project) => {
-    const body = await readJsonRecord(c);
-    if (body === null) return problem(c, 400, "INVALID_INPUT");
-    const patch = parseProjectPatch(body);
-    if (!patch.ok) return problem(c, 400, "INVALID_INPUT");
-
-    const updated = await projectRepository(c).update(applyProjectPatch(project, patch.value));
-    if (!updated.ok) {
-      return updated.error.code === "NOT_FOUND"
-        ? problem(c, 404, "NOT_FOUND")
-        : problem(c, 500, updated.error.code);
-    }
-    return c.json(updated.value);
-  });
-}
-
-function deleteApiProject<T extends ApiEnv>(
-  c: Context<T>,
-  repository: Repository<T>,
-  projectRepository: ProjectRepositoryFactory<T>,
-) {
-  return withApiProject(c, projectRepository, async (project) => {
-    // Tasks stay: they move to 未分類 (project = NULL) before the project row is deleted.
-    const moved = await repository(c).clearProject(project.id);
-    if (!moved.ok) return problem(c, 500, moved.error.code);
-    const removed = await projectRepository(c).remove(project.id);
-    if (!removed.ok) return problem(c, 500, removed.error.code);
-    return c.json({ id: project.id, moved: moved.value });
-  });
-}
-
-function registerProjectRoutes<T extends ApiEnv>(
-  app: Hono<T>,
-  repository: Repository<T>,
-  projectRepository: ProjectRepositoryFactory<T>,
-) {
-  app.get("/api/projects", async (c) => {
-    const result = await projectRepository(c).list();
-    if (!result.ok) return problem(c, 500, result.error.code);
-    return c.json(result.value);
-  });
-
-  app.post("/api/projects", (c) => createApiProject(c, projectRepository));
-
-  app.patch("/api/projects/:id", (c) => patchApiProject(c, projectRepository));
-
-  app.delete("/api/projects/:id", (c) => deleteApiProject(c, repository, projectRepository));
-
-  app.post("/api/projects/reorder", async (c) => {
-    const body = await readJsonRecord(c);
-    const updates = readOrderUpdates(body?.["projects"], isProjectOrderValid);
-    if (!updates.ok) return problem(c, 400, updates.code);
-    const moved = await projectRepository(c).move(updates.updates);
-    if (!moved.ok) return problem(c, moved.error.code === "INVALID_PROJECT" ? 400 : 500, moved.error.code);
-    return c.json(moved.value);
-  });
 }
 
 export function registerTaskApiRoutes<T extends ApiEnv>(
   app: Hono<T>,
   repository: Repository<T>,
   ideaRepository: IdeaRepositoryFactory<T>,
-  projectRepository: ProjectRepositoryFactory<T>,
   imageRepository: ImageRepositoryFactory<T>,
 ) {
-  const deps: TaskDeps<T> = { repository, projectRepository };
-  registerProjectRoutes(app, repository, projectRepository);
+  const deps: TaskDeps<T> = { repository };
   registerTaskRoutes(app, deps, ideaRepository, imageRepository);
 }

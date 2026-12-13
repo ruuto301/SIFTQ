@@ -13,8 +13,6 @@ export type DsMemoErrorCode =
   | "CONFLICT"
   | "DATABASE_ERROR";
 
-export type DsMemoError = { code: DsMemoErrorCode };
-
 export function emptyDsMemo(ownerId: string): DsMemo {
   return {
     owner_id: ownerId,

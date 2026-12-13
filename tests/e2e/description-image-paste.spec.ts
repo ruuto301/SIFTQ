@@ -148,36 +148,52 @@ test("dropping a file with a hidden type into the task editor uploads and render
   }
 });
 
+async function clearDsMemo(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const res = await fetch("/api/ds");
+    if (!res.ok) return;
+    const data = (await res.json()) as { version: number };
+    await fetch("/api/ds", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ content: "", version: data.version }),
+    });
+  });
+}
+
 test("pasting an image into the DS description saves and renders it (BDD-TM-049)", async ({ page }) => {
   await signIn(page);
-  const taskId = await createTask(page, `E2E ds image ${Date.now()}`);
+  await page.goto("/ds");
+  await clearDsMemo(page);
 
   try {
-    await page.goto(`/ds?task=${taskId}`);
+    await page.goto("/ds");
     const editor = page.locator("#ds-description-editor");
     await expect(editor).toBeVisible();
 
     await pasteImage(page, "#ds-description-editor", PIXEL_PNG);
     await expect(editor.locator("img.description-image")).toHaveCount(1);
-    const token = await page.locator("#ds-task-description").inputValue();
+    const token = await page.locator("#ds-memo-content").inputValue();
     expect(token).toMatch(/^\/api\/images\/[0-9A-Za-z_-]+$/);
 
     // The description autosaves after the input stops.
-    await expect(page.locator("#ds-task-status")).toHaveText("保存しました");
+    await expect(page.locator("#ds-memo-status")).toHaveText("保存しました");
 
     await page.reload();
+    await page.getByRole("tab", { name: "編集" }).click();
     await expect(page.locator("#ds-description-editor img.description-image")).toHaveCount(1);
   } finally {
-    await deleteTask(page, taskId);
+    await clearDsMemo(page);
   }
 });
 
 test("caps the description image and opens it in a lightbox (BDD-TM-051)", async ({ page }) => {
   await signIn(page);
-  const taskId = await createTask(page, `E2E ds image size ${Date.now()}`);
+  await page.goto("/ds");
+  await clearDsMemo(page);
 
   try {
-    await page.goto(`/ds?task=${taskId}`);
+    await page.goto("/ds");
     await pasteImage(page, "#ds-description-editor", PIXEL_PNG);
 
     const editorImage = page.locator("#ds-description-editor img.description-image");
@@ -191,16 +207,17 @@ test("caps the description image and opens it in a lightbox (BDD-TM-051)", async
     await page.keyboard.press("Escape");
     await expect(page.locator("[data-description-lightbox]")).toBeHidden();
   } finally {
-    await deleteTask(page, taskId);
+    await clearDsMemo(page);
   }
 });
 
 test("keeps one image when the clipboard holds the same image twice (BDD-TM-052)", async ({ page }) => {
   await signIn(page);
-  const taskId = await createTask(page, `E2E ds image dedupe ${Date.now()}`);
+  await page.goto("/ds");
+  await clearDsMemo(page);
 
   try {
-    await page.goto(`/ds?task=${taskId}`);
+    await page.goto("/ds");
     const editor = page.locator("#ds-description-editor");
     await expect(editor).toBeVisible();
 
@@ -212,6 +229,6 @@ test("keeps one image when the clipboard holds the same image twice (BDD-TM-052)
     const maxWidth = await image.evaluate((el) => getComputedStyle(el).maxWidth);
     expect(maxWidth).toMatch(/300px/);
   } finally {
-    await deleteTask(page, taskId);
+    await clearDsMemo(page);
   }
 });

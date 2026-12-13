@@ -17,26 +17,17 @@ export function createMemoryDsMemoRepository(initial?: DsMemo): DsMemoRepository
   async function update(
     input: DsMemoUpdateInput,
   ): Promise<Result<DsMemo, { code: DsMemoErrorCode }>> {
-    const { owner_id, content, version, updated_at } = input;
-    if (!isDsMemoVersionValid(version)) {
-      return err({ code: "INVALID_VERSION" });
-    }
-
-    const current = memos.get(owner_id);
-    if (version === 0) {
-      if (current !== undefined) return err({ code: "CONFLICT" });
-      const created: DsMemo = { owner_id, content, version: 1, updated_at };
-      memos.set(owner_id, created);
-      return ok(created);
-    }
-
-    if (current === undefined || current.version !== version) {
-      return err({ code: "CONFLICT" });
-    }
-
-    const updated: DsMemo = { owner_id, content, version: version + 1, updated_at };
-    memos.set(owner_id, updated);
-    return ok(updated);
+    if (!isDsMemoVersionValid(input.version)) return err({ code: "INVALID_VERSION" });
+    const currentVersion = memos.get(input.owner_id)?.version ?? 0;
+    if (currentVersion !== input.version) return err({ code: "CONFLICT" });
+    const next: DsMemo = {
+      owner_id: input.owner_id,
+      content: input.content,
+      version: input.version + 1,
+      updated_at: input.updated_at,
+    };
+    memos.set(input.owner_id, next);
+    return ok(next);
   }
 
   return { get, update };

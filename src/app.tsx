@@ -5,19 +5,19 @@ import { CLIENT_ASSETS, CLIENT_ASSET_PATHS } from "./client/scripts";
 import { SESSION_COOKIE_NAME, isValidSession } from "./auth";
 import { createD1TaskRepository } from "./repository/d1-task-repository";
 import type { TaskRepository } from "./repository/task-repository";
-import { createD1ProjectRepository } from "./repository/d1-project-repository";
-import type { ProjectRepository } from "./repository/project-repository";
+import { createD1DsMemoRepository } from "./repository/d1-ds-memo-repository";
+import type { DsMemoRepository } from "./repository/ds-memo-repository";
 import { createD1IdeaRepository } from "./repository/d1-idea-repository";
 import type { IdeaRepository } from "./repository/idea-repository";
 import { createD1ImageRepository, createMemoryImageRepository } from "./repository/image-repository";
 import type { ImageRepository } from "./repository/image-repository";
 import { createMemoryTaskRepository } from "./preview/MemoryTaskRepository";
-import { createMemoryProjectRepository } from "./preview/MemoryProjectRepository";
+import { createMemoryDsMemoRepository } from "./preview/MemoryDsMemoRepository";
 import { createMemoryIdeaRepository } from "./preview/MemoryIdeaRepository";
 import { PREVIEW_TASKS } from "./preview/tasks";
-import { PREVIEW_PROJECTS } from "./preview/projects";
 import { PREVIEW_IDEAS } from "./preview/ideas";
 import { registerAuthRoutes } from "./routes/auth";
+import { registerDsApiRoutes } from "./routes/ds-api";
 import { registerTaskApiRoutes } from "./routes/task-api";
 import { registerIdeaApiRoutes } from "./routes/idea-api";
 import { registerIdeaImageApiRoutes } from "./routes/idea-image-api";
@@ -33,7 +33,7 @@ import type { AppEnv } from "./app-env";
 
 const app = new Hono<AppEnv>();
 const previewRepository = createMemoryTaskRepository(PREVIEW_TASKS);
-const previewProjectRepository = createMemoryProjectRepository(PREVIEW_PROJECTS);
+const previewDsMemoRepository = createMemoryDsMemoRepository();
 const previewIdeaRepository = createMemoryIdeaRepository(PREVIEW_IDEAS);
 const previewImageRepository = createMemoryImageRepository();
 
@@ -115,11 +115,11 @@ function ideaRepository(c: Context<AppEnv>): IdeaRepository {
   throw new Error("idea repository is not configured");
 }
 
-function projectRepository(c: Context<AppEnv>): ProjectRepository {
-  if (c.env.PREVIEW_MODE === "true") return previewProjectRepository;
-  if (c.env.PROJECT_REPOSITORY) return c.env.PROJECT_REPOSITORY;
-  if (c.env.DB) return createD1ProjectRepository(c.env.DB);
-  throw new Error("project repository is not configured");
+function dsMemoRepository(c: Context<AppEnv>): DsMemoRepository {
+  if (c.env.PREVIEW_MODE === "true") return previewDsMemoRepository;
+  if (c.env.DS_MEMO_REPOSITORY) return c.env.DS_MEMO_REPOSITORY;
+  if (c.env.DB) return createD1DsMemoRepository(c.env.DB);
+  throw new Error("ds memo repository is not configured");
 }
 
 function imageRepository(c: Context<AppEnv>): ImageRepository {
@@ -134,16 +134,17 @@ function attachmentBucket(c: Context<AppEnv>): IdeaAttachmentBucket | null {
   return c.env.ATTACHMENTS ?? null;
 }
 
-registerTaskApiRoutes(app, repository, ideaRepository, projectRepository, imageRepository);
+registerDsApiRoutes(app, dsMemoRepository);
+registerTaskApiRoutes(app, repository, ideaRepository, imageRepository);
 registerIdeaApiRoutes(app, ideaRepository);
 registerIdeaImageApiRoutes(app, ideaRepository, imageRepository);
 registerIdeaAttachmentApiRoutes(app, ideaRepository, attachmentBucket);
 registerImageApiRoutes(app, imageRepository);
 registerMarkdownApiRoutes(app);
-registerTaskScreenRoutes(app, repository, projectRepository);
+registerTaskScreenRoutes(app, repository, dsMemoRepository);
 registerIdeaScreenRoutes(app, ideaRepository);
 registerOAuthRoutes(app);
-registerMcpRoutes(app, repository, projectRepository);
+registerMcpRoutes(app, repository, dsMemoRepository);
 
 for (const asset of CLIENT_ASSETS) {
   app.get(asset.path, (c) => c.body(asset.body, 200, { "content-type": asset.contentType }));

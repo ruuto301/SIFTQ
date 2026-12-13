@@ -9,7 +9,7 @@ async function openMemoEditor(page: Page) {
   await expect(page.locator("#ds-description-editor")).toBeVisible();
 }
 
-test("saves the memo with Ctrl + S and blocks the browser default", async ({ page }) => {
+test("saves the memo with Ctrl + S and blocks the browser default (BDD-TM-041)", async ({ page }) => {
   await openMemoEditor(page);
 
   const puts: string[] = [];

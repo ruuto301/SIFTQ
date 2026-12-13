@@ -78,53 +78,18 @@ test("keeps every screen free of horizontal scrolling across the breakpoints (Is
   }
 });
 
-test("keeps the DS detail and the back control working on a narrow screen (Issue #804)", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/tasks");
-  const title = `ds narrow detail ${Date.now()}`;
-  await createTask(page, title);
-
-  await page.goto("/ds");
-  // The deferred DS script attaches the back control, so wait for the full load.
-  await page.waitForLoadState("load");
-  await page.locator(".ds__task-item", { hasText: title }).locator(".ds__task").click();
-  await page.waitForLoadState("load");
-  await expect(page.locator(".ds__pane--detail")).toBeVisible();
-  await expect(page.locator(".ds__pane--tasks")).toBeHidden();
-  await expect(page.locator("#ds-task-title")).toHaveValue(title);
-  await expectNoHorizontalOverflow(page);
-
-  const back = page.getByRole("button", { name: "一覧へ戻る" });
-  await expect(back).toBeVisible();
-  await back.click();
-  await expect(page.locator(".ds__pane--tasks")).toBeVisible();
-  await expect(page.locator(".ds__pane--detail")).toBeHidden();
-});
-
-test("keeps the DS status pills at their normal height and the list inside the viewport (Issue #804)", async ({ page }) => {
+test("keeps the DS memo editor usable inside the viewport on narrow screens (Issue #804)", async ({ page }) => {
   for (const width of [320, 360, 390, 412]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/ds");
+    await expect(page.locator(".ds__pane--memo")).toBeVisible();
+    await expect(page.locator("#ds-memo-save")).toBeVisible();
+    await expectNoHorizontalOverflow(page);
 
-    // The shared toolbar rule used to stretch the pills to the pane height.
-    const heights = await page.locator(".ds__status-tabs .button.small").evaluateAll((tabs) =>
-      tabs.map((tab) => tab.getBoundingClientRect().height),
-    );
-    expect(heights).toHaveLength(3);
-    for (const height of heights) {
-      expect(height).toBeGreaterThanOrEqual(28);
-      expect(height).toBeLessThanOrEqual(44);
-    }
-    expect(await page.locator(".ds__status-tabs").evaluate((tabs) => tabs.getBoundingClientRect().height))
-      .toBeLessThanOrEqual(48);
-
-    // The one-column shell stays viewport-sized and scrolls the task list inside the pane.
     const viewport = page.viewportSize();
     if (viewport === null) throw new Error("The viewport is missing");
     expect(await page.locator(".ds").evaluate((element) => element.getBoundingClientRect().height))
       .toBeLessThanOrEqual(viewport.height);
-    expect(await page.locator(".ds__groups").evaluate((element) => getComputedStyle(element).overflowY))
-      .toBe("auto");
   }
 
   // 390px (Issue AC): the page itself stays about one viewport tall.

@@ -60,10 +60,6 @@ export const DS_CSS = `
   gap: 4px;
 }
 
-.ds-memo__description-field .description-tabs__panel[hidden] {
-  display: none;
-}
-
 .ds-memo__editor,
 .ds-memo__preview {
   flex: 1;

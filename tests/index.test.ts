@@ -65,7 +65,7 @@ describe("smoke", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("application/javascript");
     const body = await response.text();
-    expect(body).toContain("/api/tasks/bulk/project");
+    expect(body).not.toContain("/api/tasks/bulk/project");
     expect(body).toContain("/api/tasks/bulk/status");
   });
 });

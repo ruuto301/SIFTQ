@@ -22,7 +22,7 @@ test("keeps the mobile bulk-action buttons uniform at every width (Issue #810)",
     await expectNoHorizontalOverflow(page);
 
     const buttons = page.locator(".task-bulk-actions .button");
-    await expect(buttons).toHaveCount(3);
+    await expect(buttons).toHaveCount(2);
     const metrics = await buttons.evaluateAll((nodes) =>
       nodes.map((node) => {
         const box = node.getBoundingClientRect();

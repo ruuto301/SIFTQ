@@ -37,11 +37,10 @@ describe("mock backend preview", () => {
     const listBody = await list.text();
     expect(listBody).toContain("完了したタスクの表示を確認する");
     expect(listBody).toContain("working");
-    expect(listBody).toContain("#customer_portal");
     expect(ds.status).toBe(200);
     const dsBody = await ds.text();
-    expect(dsBody).toContain("Yoriwake");
-    expect(dsBody).toContain("data-ds-group-id");
+    expect(dsBody).toContain('id="ds-root"');
+    expect(dsBody).toContain('id="ds-memo-save"');
   });
 
   it("redirects the removed Matrix route to the task list", async () => {

@@ -75,6 +75,9 @@ describe("MCP DS tools", () => {
     expect(stale.isError).toBe(true);
     expect(code(stale)).toBe("CONFLICT");
   });
+});
+
+describe("MCP DS tools errors", () => {
 
   it("rejects invalid content and invalid version", async () => {
     const ctx = context();
@@ -86,7 +89,7 @@ describe("MCP DS tools", () => {
   });
 
   it("propagates repository errors from get_ds and update_ds", async () => {
-    const failingRepo = {
+    const failingRepo: import("../src/repository/ds-memo-repository").DsMemoRepository = {
       get: async () => err({ code: "DATABASE_ERROR" as const }),
       update: async () => err({ code: "DATABASE_ERROR" as const }),
     };
