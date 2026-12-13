@@ -145,11 +145,6 @@
     "removal": "ファイル単位のテストを追加したとき。"
   },
   {
-    "path": "src/mcp/tools-projects.ts",
-    "reason": "Project 系 MCP ツールは tests/mcp.test.ts が検証するため。",
-    "removal": "ファイル単位のテストを追加したとき。"
-  },
-  {
     "path": "src/repository/oauth-repository.ts",
     "reason": "OAuth リポジトリの契約は tests/d1-oauth-repository.test.ts と tests/MemoryOAuthRepository.test.ts が検証するため。",
     "removal": "ファイル単位のテストを追加したとき。"

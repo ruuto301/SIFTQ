@@ -14,6 +14,7 @@ import {
 } from "../task";
 import type { DomainError, Result, Task, TaskStatus, TaskVersionInput } from "../task";
 import type { TaskRepository } from "../repository/task-repository";
+import type { DsMemoRepository } from "../repository/ds-memo-repository";
 import type { IdeaRepository } from "../repository/idea-repository";
 import { sortTasksByOrder } from "../task-list";
 import { parseVersion } from "../task-input";
@@ -23,6 +24,7 @@ import { problem, respondList } from "./api-helpers";
 
 type ApiEnv = { Bindings: Record<string, unknown> };
 type Repository<T extends ApiEnv> = (c: Context<T>) => TaskRepository;
+type DsMemoRepositoryFactory<T extends ApiEnv> = (c: Context<T>) => DsMemoRepository;
 type IdeaRepositoryFactory<T extends ApiEnv> = (c: Context<T>) => IdeaRepository;
 type ImageRepositoryFactory<T extends ApiEnv> = (c: Context<T>) => ImageRepository;
 
@@ -205,6 +207,7 @@ async function patchApiTask<T extends ApiEnv>(
   deps: TaskDeps<T>,
   ideaRepository: IdeaRepositoryFactory<T>,
   imageRepository: ImageRepositoryFactory<T>,
+  dsMemoRepository: DsMemoRepositoryFactory<T>,
 ) {
   const item = await readApiTaskItem(deps.repository, c);
   if (!item.ok) return problem(c, item.status, item.code);
@@ -218,6 +221,7 @@ async function patchApiTask<T extends ApiEnv>(
       tasks: deps.repository(c),
       ideas: ideaRepository(c),
       images: imageRepository(c),
+      dsMemos: dsMemoRepository(c),
     });
   } catch {
     // Best effort: a missing repository must not fail the task update.
@@ -247,28 +251,22 @@ async function reorderApiTasks<T extends ApiEnv>(c: Context<T>, deps: TaskDeps<T
   return c.json(sortTasksByOrder(moved.value));
 }
 
-function registerTaskRoutes<T extends ApiEnv>(
+export function registerTaskApiRoutes<T extends ApiEnv>(
   app: Hono<T>,
-  deps: TaskDeps<T>,
+  repository: Repository<T>,
   ideaRepository: IdeaRepositoryFactory<T>,
   imageRepository: ImageRepositoryFactory<T>,
+  dsMemoRepository: DsMemoRepositoryFactory<T>,
 ) {
+  const deps: TaskDeps<T> = { repository };
   app.get("/api/tasks", (c) => listApiTasks(c, deps));
   app.get("/api/tasks/:id", (c) => getApiTask(c, deps));
   app.post("/api/tasks", (c) => createApiTask(c, deps));
   app.post("/api/tasks/reorder", (c) => reorderApiTasks(c, deps));
   app.patch("/api/tasks/bulk/status", (c) => bulkStatusApiTasks(c, deps));
   app.delete("/api/tasks/bulk", (c) => bulkDeleteApiTasks(c, deps));
-  app.patch("/api/tasks/:id", (c) => patchApiTask(c, deps, ideaRepository, imageRepository));
+  app.patch("/api/tasks/:id", (c) =>
+    patchApiTask(c, deps, ideaRepository, imageRepository, dsMemoRepository),
+  );
   app.delete("/api/tasks/:id", (c) => deleteApiTask(c, deps));
-}
-
-export function registerTaskApiRoutes<T extends ApiEnv>(
-  app: Hono<T>,
-  repository: Repository<T>,
-  ideaRepository: IdeaRepositoryFactory<T>,
-  imageRepository: ImageRepositoryFactory<T>,
-) {
-  const deps: TaskDeps<T> = { repository };
-  registerTaskRoutes(app, deps, ideaRepository, imageRepository);
 }

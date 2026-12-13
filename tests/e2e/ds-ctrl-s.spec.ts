@@ -67,6 +67,21 @@ test("shows the save button and shortcut hint, and saves on click", async ({ pag
   await expect(page.locator("#ds-description-editor")).toHaveText(updated);
 });
 
+test("preserves newlines when saving from the preview tab", async ({ page }) => {
+  await openMemoEditor(page);
+
+  const editor = page.locator("#ds-description-editor");
+  await editor.fill("line 1\nline 2\nline 3");
+  await page.getByRole("tab", { name: "プレビュー" }).click();
+  await page.locator("#ds-memo-save").click();
+  await expect(page.locator("#ds-memo-status")).toHaveText("保存しました");
+
+  await page.reload();
+  await waitForPageSettle(page);
+  await page.getByRole("tab", { name: "編集" }).click();
+  expect(await page.locator("#ds-memo-content").inputValue()).toBe("line 1\nline 2\nline 3");
+});
+
 test("cancels the pending memo autosave on Escape and reverts content", async ({ page }) => {
   await openMemoEditor(page);
 

@@ -1,3 +1,7 @@
+import { isRecord } from "./records";
+import { err, ok } from "./result";
+import type { Result } from "./result";
+
 export const DS_MEMO_CONTENT_MAX_CODE_POINTS = 100_000;
 
 export type DsMemo = {
@@ -36,8 +40,19 @@ export function isDsMemoVersionValid(version: unknown): version is number {
   return typeof version === "number" && Number.isSafeInteger(version) && version >= 0;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+export function parseDsMemoUpdate(
+  value: unknown,
+): Result<{ content: string; version: number }, { code: "INVALID_CONTENT" | "INVALID_VERSION" }> {
+  if (!isRecord(value)) return err({ code: "INVALID_CONTENT" });
+  const content = value["content"];
+  if (typeof content !== "string" || !isDsMemoContentValid(content)) {
+    return err({ code: "INVALID_CONTENT" });
+  }
+  const version = value["version"];
+  if (!isDsMemoVersionValid(version)) {
+    return err({ code: "INVALID_VERSION" });
+  }
+  return ok({ content, version });
 }
 
 export function toDsMemo(value: unknown): DsMemo | undefined {

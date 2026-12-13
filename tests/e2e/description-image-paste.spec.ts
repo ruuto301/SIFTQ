@@ -152,7 +152,7 @@ async function clearDsMemo(page: Page): Promise<void> {
   await page.evaluate(async () => {
     const res = await fetch("/api/ds");
     if (!res.ok) return;
-    const data = (await res.json()) as { version: number };
+    const data: { version: number } = await res.json();
     await fetch("/api/ds", {
       method: "PUT",
       headers: { "content-type": "application/json" },

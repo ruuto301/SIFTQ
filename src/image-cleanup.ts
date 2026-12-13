@@ -1,3 +1,4 @@
+import type { DsMemoRepository } from "./repository/ds-memo-repository";
 import type { IdeaRepository } from "./repository/idea-repository";
 import type { ImageRepository } from "./repository/image-repository";
 import type { TaskRepository } from "./repository/task-repository";
@@ -13,10 +14,16 @@ function unique(values: readonly string[]): string[] {
   return [...new Set(values)];
 }
 
-function isReferenced(token: string, tasks: readonly { description: string }[], notes: readonly { title: string; body: string }[]): boolean {
+function isReferenced(
+  token: string,
+  tasks: readonly { description: string }[],
+  notes: readonly { title: string; body: string }[],
+  dsMemoContent: string,
+): boolean {
   return (
     tasks.some((task) => task.description.includes(token)) ||
-    notes.some((note) => note.body.includes(token) || note.title.includes(token))
+    notes.some((note) => note.body.includes(token) || note.title.includes(token)) ||
+    dsMemoContent.includes(token)
   );
 }
 
@@ -24,11 +31,12 @@ export type CleanupDeps = {
   tasks: TaskRepository;
   ideas: IdeaRepository;
   images: ImageRepository;
+  dsMemos?: DsMemoRepository;
 };
 
 /**
  * Deletes images that disappeared from a description and are no longer referenced
- * by any task or idea. Best effort: repository failures leave the image in place.
+ * by any task, idea, or DS memo. Best effort: repository failures leave the image in place.
  */
 export async function cleanupRemovedImages(
   previous: string,
@@ -39,10 +47,12 @@ export async function cleanupRemovedImages(
   if (removed.length === 0) return [];
   const tasks = await deps.tasks.list();
   const ideas = await deps.ideas.list("local");
-  if (!tasks.ok || !ideas.ok) return [];
+  const dsMemo = deps.dsMemos ? await deps.dsMemos.get("local") : null;
+  if (!tasks.ok || !ideas.ok || (dsMemo !== null && !dsMemo.ok)) return [];
+  const dsMemoContent = dsMemo !== null && dsMemo.ok ? dsMemo.value.content : "";
   const deleted: string[] = [];
   for (const token of removed) {
-    if (isReferenced(token, tasks.value, ideas.value)) continue;
+    if (isReferenced(token, tasks.value, ideas.value, dsMemoContent)) continue;
     const id = token.slice("/api/images/".length);
     const result = await deps.images.delete(id, "local");
     if (result.ok && result.value) deleted.push(id);

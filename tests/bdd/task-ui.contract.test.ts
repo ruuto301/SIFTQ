@@ -682,7 +682,7 @@ describe("description image paste dedupe (BDD-TM-052)", () => {
 describe("description image sizing (BDD-TM-051)", () => {
   it("caps description images and ships the lightbox", async () => {
     const css = await (await request("/styles.css")).text();
-    const script = await (await request("/ds.js")).text();
+    const script = await (await request("/description-editor.js")).text();
 
     expect(css).toMatch(/\.description-preview img,[\s\S]*?max-height: 180px/);
     expect(css).toMatch(/\.description-preview img,[\s\S]*?max-width: min\(100%, 300px\)/);

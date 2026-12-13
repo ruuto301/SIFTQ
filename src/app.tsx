@@ -135,7 +135,7 @@ function attachmentBucket(c: Context<AppEnv>): IdeaAttachmentBucket | null {
 }
 
 registerDsApiRoutes(app, dsMemoRepository);
-registerTaskApiRoutes(app, repository, ideaRepository, imageRepository);
+registerTaskApiRoutes(app, repository, ideaRepository, imageRepository, dsMemoRepository);
 registerIdeaApiRoutes(app, ideaRepository);
 registerIdeaImageApiRoutes(app, ideaRepository, imageRepository);
 registerIdeaAttachmentApiRoutes(app, ideaRepository, attachmentBucket);

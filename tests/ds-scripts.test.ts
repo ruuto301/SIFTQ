@@ -56,7 +56,7 @@ describe("DS memo error handling, shortcuts, and tabs", () => {
   });
 
   it("saves on Ctrl/Cmd+S and Save button click, and reverts on Escape", () => {
-    expect(DS_SCRIPT).toContain('key === "s"');
+    expect(DS_SCRIPT).toContain('key !== "s"');
     expect(DS_SCRIPT).toContain("event.ctrlKey || event.metaKey");
     expect(DS_SCRIPT).toContain("event.preventDefault()");
     expect(DS_SCRIPT).toContain('saveButton.addEventListener("click", saveMemo)');
@@ -64,17 +64,10 @@ describe("DS memo error handling, shortcuts, and tabs", () => {
     expect(DS_SCRIPT).toContain("revertMemo()");
   });
 
-  it("embeds description tabs and preview support", () => {
-    for (const hook of [
-      "[data-description-tabs]",
-      "[data-description-tab]",
-      "[data-description-panel]",
-      "[data-description-preview]",
-      'fetch("/api/markdown/preview"',
-      "handleDescriptionTabClick",
-      "handleDescriptionTabKeydown",
-    ]) {
-      expect(DS_SCRIPT).toContain(hook);
-    }
+  it("does not duplicate global description tab listeners", () => {
+    expect(DS_SCRIPT).not.toContain("handleDescriptionTabClick");
+    expect(DS_SCRIPT).not.toContain("handleDescriptionTabKeydown");
+    expect(DS_SCRIPT).toContain("descriptionEditorValue");
+    expect(DS_SCRIPT).toContain('root.querySelector("[data-description-preview]")');
   });
 });

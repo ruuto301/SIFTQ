@@ -1,8 +1,6 @@
-import { DESCRIPTION_TABS_SCRIPT } from "./description-tabs-scripts";
-
 /** DS memo screen: single-pane markdown editor with autosave, Ctrl+S, and Escape revert. */
 export const DS_SCRIPT = `(function () {
-  ${DESCRIPTION_TABS_SCRIPT}
+  var activeSaveMemo = null;
 
   function initDsMemo() {
     var root = document.getElementById("ds-root");
@@ -14,18 +12,20 @@ export const DS_SCRIPT = `(function () {
     var status = document.getElementById("ds-memo-status");
     var saveButton = document.getElementById("ds-memo-save");
     var error = document.getElementById("ds-memo-error");
-    if (!editor && !contentInput) return;
+    if (!editor || !contentInput) return;
 
     var version = Number(root.getAttribute("data-ds-version") || "0");
-    var lastSavedContent = contentInput ? contentInput.value : descriptionEditorValue(editor);
+    var lastSavedContent = contentInput.value;
     var autosaveTimer = null;
     var saving = false;
     var queuedSave = false;
-    var saveGeneration = 0;
+    var inFlightContent = null;
 
     function currentContent() {
-      if (editor) return descriptionEditorValue(editor);
-      return contentInput ? contentInput.value : "";
+      if (!editor.closest("[hidden]") && typeof descriptionEditorValue === "function") {
+        return descriptionEditorValue(editor);
+      }
+      return contentInput.value;
     }
 
     function setStatus(text, kind) {
@@ -61,15 +61,15 @@ export const DS_SCRIPT = `(function () {
     function saveMemo() {
       cancelAutosave();
       var content = currentContent();
-      if (content === lastSavedContent) return;
       if (saving) {
-        queuedSave = true;
+        if (content !== inFlightContent) queuedSave = true;
         return;
       }
-      var generation = saveGeneration;
+      if (content === lastSavedContent) return;
       var canQueue = true;
       setError("");
       saving = true;
+      inFlightContent = content;
       setStatus("保存中…", "saving");
       fetch("/api/ds", {
         method: "PUT",
@@ -79,18 +79,14 @@ export const DS_SCRIPT = `(function () {
         .then(function (response) {
           if (response.status === 409) {
             canQueue = false;
-            if (generation === saveGeneration) {
-              setStatus("保存できませんでした", "error");
-              setError("他の更新と衝突しました。内容を確認してから再読み込みしてください。");
-            }
+            setStatus("保存できませんでした", "error");
+            setError("他の更新と衝突しました。内容を確認してから再読み込みしてください。");
             return null;
           }
           if (!response.ok) {
             canQueue = false;
-            if (generation === saveGeneration) {
-              setStatus("保存できませんでした", "error");
-              setError("保存に失敗しました。もう一度お試しください。");
-            }
+            setStatus("保存できませんでした", "error");
+            setError("保存に失敗しました。もう一度お試しください。");
             return null;
           }
           return response.json();
@@ -101,9 +97,8 @@ export const DS_SCRIPT = `(function () {
             version = data.version;
             root.setAttribute("data-ds-version", String(version));
           }
-          if (generation !== saveGeneration) return;
           lastSavedContent = typeof data.content === "string" ? data.content : content;
-          if (contentInput && currentContent() === content) {
+          if (currentContent() === content) {
             contentInput.value = lastSavedContent;
           }
           setStatus(isDirty() ? "未保存の変更" : "保存しました", isDirty() ? "dirty" : "saved");
@@ -111,13 +106,12 @@ export const DS_SCRIPT = `(function () {
         })
         .catch(function () {
           canQueue = false;
-          if (generation === saveGeneration) {
-            setStatus("保存できませんでした", "error");
-            setError("保存に失敗しました。もう一度お試しください。");
-          }
+          setStatus("保存できませんでした", "error");
+          setError("保存に失敗しました。もう一度お試しください。");
         })
         .then(function () {
           saving = false;
+          inFlightContent = null;
           var next = queuedSave;
           queuedSave = false;
           if (canQueue && next && isDirty()) saveMemo();
@@ -127,42 +121,34 @@ export const DS_SCRIPT = `(function () {
     function revertMemo() {
       cancelAutosave();
       queuedSave = false;
-      saveGeneration += 1;
-      if (editor) editor.textContent = lastSavedContent;
-      if (contentInput) contentInput.value = lastSavedContent;
+      editor.textContent = lastSavedContent;
+      contentInput.value = lastSavedContent;
+      if (typeof linkifyDescriptionEditor === "function") linkifyDescriptionEditor(editor);
       var preview = root.querySelector("[data-description-preview]");
       if (preview) preview.dataset.previewText = "";
-      setStatus("", undefined);
+      setStatus(isDirty() ? "未保存の変更" : "", isDirty() ? "dirty" : undefined);
       setError("");
     }
 
-    root.__dsSaveMemo = saveMemo;
+    activeSaveMemo = saveMemo;
 
-    if (editor) {
-      editor.addEventListener("input", function () {
-        var value = currentContent();
-        if (contentInput) contentInput.value = value;
-        if (value !== lastSavedContent) {
-          setStatus("未保存の変更", "dirty");
-        } else {
-          setStatus("", undefined);
-        }
-        scheduleAutosave();
-      });
-    }
+    editor.addEventListener("input", function () {
+      var value = currentContent();
+      contentInput.value = value;
+      if (value !== lastSavedContent) {
+        setStatus("未保存の変更", "dirty");
+      } else {
+        setStatus("", undefined);
+      }
+      scheduleAutosave();
+    });
 
     if (saveButton) {
       saveButton.addEventListener("click", saveMemo);
     }
 
     root.addEventListener("keydown", function (event) {
-      var key = typeof event.key === "string" ? event.key.toLowerCase() : "";
-      if (key === "s" && (event.ctrlKey || event.metaKey)) {
-        event.preventDefault();
-        saveMemo();
-        return;
-      }
-      if (event.key === "Escape" && editor && (event.target === editor || editor.contains(event.target))) {
+      if (event.key === "Escape" && (event.target === editor || editor.contains(event.target))) {
         event.preventDefault();
         revertMemo();
       }
@@ -174,11 +160,9 @@ export const DS_SCRIPT = `(function () {
     document.addEventListener("keydown", function (event) {
       var key = typeof event.key === "string" ? event.key.toLowerCase() : "";
       if (key !== "s" || !(event.ctrlKey || event.metaKey)) return;
-      var root = document.getElementById("ds-root");
-      if (!root) return;
-      if (root.contains(event.target)) return;
+      if (!document.getElementById("ds-root") || typeof activeSaveMemo !== "function") return;
       event.preventDefault();
-      if (typeof root.__dsSaveMemo === "function") root.__dsSaveMemo();
+      activeSaveMemo();
     });
   }
 

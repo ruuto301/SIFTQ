@@ -1,4 +1,4 @@
-import { isDsMemoContentValid, isDsMemoVersionValid } from "../ds-memo";
+import { parseDsMemoUpdate } from "../ds-memo";
 import { schema } from "./schema";
 import { errorContent, jsonContent, type McpTool } from "./types";
 
@@ -29,21 +29,15 @@ const updateDs: McpTool = {
     ["content", "version"],
   ),
   handler: async (ctx, args) => {
-    const content = args["content"];
-    if (typeof content !== "string" || !isDsMemoContentValid(content)) {
-      return errorContent("INVALID_CONTENT", "content must be a valid DS memo string");
-    }
-    const version = args["version"];
-    if (!isDsMemoVersionValid(version)) {
-      return errorContent("INVALID_VERSION", "version must be an integer >= 0");
+    const parsed = parseDsMemoUpdate(args);
+    if (!parsed.ok) {
+      const message = parsed.error.code === "INVALID_CONTENT"
+        ? "content must be a valid DS memo string"
+        : "version must be an integer >= 0";
+      return errorContent(parsed.error.code, message);
     }
 
-    const updated = await ctx.dsMemos.update({
-      owner_id: OWNER_ID,
-      content,
-      version,
-      updated_at: new Date().toISOString(),
-    });
+    const updated = await ctx.dsMemos.update({ owner_id: OWNER_ID, ...parsed.value, updated_at: new Date().toISOString() });
     if (!updated.ok) {
       if (updated.error.code === "CONFLICT") {
         return errorContent("CONFLICT", "the DS memo changed on the server; fetch it again");
