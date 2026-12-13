@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect } from "./fixtures";
 
 export async function signIn(page: Page) {
@@ -138,4 +138,50 @@ export async function dismissPopover(page: Page, label: "status") {
 
   await page.getByLabel("Title").click();
   await expect(popover).toHaveCount(0);
+}
+
+type BoxRect = { left: number; right: number; top: number; bottom: number; width: number; height: number };
+
+export async function expectTaskListCheckboxesAligned(preview: Locator): Promise<Array<{ checkbox: BoxRect; text: BoxRect }>> {
+  const items = preview.locator("li.task-list-item");
+  await expect(items.first()).toBeVisible();
+  const count = await items.count();
+  expect(count).toBeGreaterThan(0);
+
+  const rects = await items.evaluateAll((elements) =>
+    elements.map((item) => {
+      const checkbox = item.querySelector('input[type="checkbox"]');
+      if (!checkbox) throw new Error("Missing checkbox inside task-list-item");
+      const walker = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
+      let textNode: Node | null = null;
+      while (walker.nextNode()) {
+        if ((walker.currentNode.textContent ?? "").trim().length > 0) {
+          textNode = walker.currentNode;
+          break;
+        }
+      }
+      if (!textNode) throw new Error("Missing label text inside task-list-item");
+      const range = document.createRange();
+      range.selectNodeContents(textNode);
+      const cb = checkbox.getBoundingClientRect();
+      const tx = range.getBoundingClientRect();
+      return {
+        checkbox: { left: cb.left, right: cb.right, top: cb.top, bottom: cb.bottom, width: cb.width, height: cb.height },
+        text: { left: tx.left, right: tx.right, top: tx.top, bottom: tx.bottom, width: tx.width, height: tx.height },
+      };
+    }),
+  );
+
+  for (const { checkbox, text } of rects) {
+    expect(checkbox.width).toBeGreaterThan(0);
+    expect(checkbox.width).toBeLessThanOrEqual(20);
+    expect(checkbox.height).toBeGreaterThan(0);
+    expect(checkbox.height).toBeLessThanOrEqual(20);
+    expect(checkbox.right).toBeLessThanOrEqual(text.left);
+    const checkboxMidY = checkbox.top + checkbox.height / 2;
+    const textMidY = text.top + text.height / 2;
+    expect(Math.abs(checkboxMidY - textMidY)).toBeLessThanOrEqual(8);
+  }
+
+  return rects;
 }

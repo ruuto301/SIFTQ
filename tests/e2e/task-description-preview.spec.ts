@@ -1,5 +1,12 @@
 import type { Page } from "@playwright/test";
-import { signIn, descriptionEditor, createTask, openTaskFromList, waitForPageSettle } from "./task-helpers";
+import {
+  signIn,
+  descriptionEditor,
+  createTask,
+  openTaskFromList,
+  waitForPageSettle,
+  expectTaskListCheckboxesAligned,
+} from "./task-helpers";
 import { expect, test } from "./fixtures";
 
 const MARKDOWN_DESCRIPTION = [
@@ -113,4 +120,24 @@ test("previews the description while creating a task", async ({ page }) => {
 
   await page.getByRole("tab", { name: "編集" }).click();
   await expect(descriptionEditor(page)).toHaveText("**form bold** and `form code`");
+});
+
+test("aligns task list checkboxes inline to the left of text on task detail", async ({ page }) => {
+  const title = `E2E markdown checkbox ${Date.now()}`;
+  const markdown = [
+    "- [ ] これ",
+    "- [x] 完了",
+    "  - [ ] 入れ子",
+  ].join("\n");
+
+  await signIn(page);
+  await createTaskWithDescription(page, title, markdown);
+  await openTaskFromList(page, title, "do");
+  await waitForPageSettle(page);
+
+  const preview = page.locator("[data-description-preview]");
+  await expect(preview).toBeVisible();
+  const [first, , nested] = await expectTaskListCheckboxesAligned(preview);
+  if (!first || !nested) throw new Error("Expected 3 task list items");
+  expect(nested.checkbox.left).toBeGreaterThan(first.checkbox.left);
 });

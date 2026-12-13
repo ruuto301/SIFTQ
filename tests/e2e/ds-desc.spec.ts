@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { waitForPageSettle } from "./task-helpers";
+import { expectTaskListCheckboxesAligned, waitForPageSettle } from "./task-helpers";
 import type { Page } from "@playwright/test";
 
 async function openMemoEditTab(page: Page) {
@@ -86,4 +86,21 @@ test("opens the memo editor tab when the memo is empty", async ({ page }) => {
   await expect(page.getByRole("tab", { name: "編集" })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator("#ds-description-editor")).toBeVisible();
   await expect(page.locator("[data-description-preview]")).toBeHidden();
+});
+
+test("aligns task list checkboxes inline to the left of text on DS", async ({ page }) => {
+  const markdown = [
+    "- [ ] これ",
+    "- [x] 完了",
+    "  - [ ] 入れ子",
+  ].join("\n");
+  await openMemoEditTab(page);
+  await page.locator("#ds-description-editor").fill(markdown);
+  await page.getByRole("tab", { name: "プレビュー" }).click();
+
+  const preview = page.locator("[data-description-preview]");
+  await expect(preview).toBeVisible();
+  const [first, , nested] = await expectTaskListCheckboxesAligned(preview);
+  if (!first || !nested) throw new Error("Expected 3 task list items");
+  expect(nested.checkbox.left).toBeGreaterThan(first.checkbox.left);
 });
