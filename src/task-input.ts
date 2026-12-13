@@ -1,4 +1,3 @@
-import { isProjectId } from "./project";
 import { isTaskDescriptionValid, isTaskTitleValid } from "./task";
 
 export type ParsedBody = Record<string, unknown>;
@@ -13,14 +12,6 @@ export function parseTaskVersion(value: unknown): number | null {
   const version = Number(value);
   if (!Number.isInteger(version) || version < 1) return null;
   return version;
-}
-
-/** Parses a project select value. Returns null for 未分類 and undefined for an invalid value. */
-export function parseTaskProject(value: unknown): string | null | undefined {
-  if (typeof value !== "string") return undefined;
-  const candidate = value.trim();
-  if (candidate === "" || candidate === "none") return null;
-  return isProjectId(candidate) ? candidate : undefined;
 }
 
 export function readTaskFields(body: ParsedBody): {

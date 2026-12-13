@@ -10,11 +10,9 @@ export function pageNav(path: string) {
   };
 }
 
-export function NewTaskLink({ project }: { project: string | null | undefined }): JSX.Element {
-  const href =
-    project === undefined || project === null ? "/tasks/new" : `/tasks/new?project=${encodeURIComponent(project)}`;
+export function NewTaskLink(): JSX.Element {
   return (
-    <a class="button primary" {...pageNav(href)}>
+    <a class="button primary" {...pageNav("/tasks/new")}>
       New task
     </a>
   );

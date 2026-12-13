@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import type { Task } from "../../src/task";
 import { taskFixture } from "../helpers/task-fixture";
 import { createMemoryTaskRepository } from "../helpers/memory-task-repository";
 import type { TaskRepository } from "../../src/repository/task-repository";
@@ -70,45 +69,6 @@ describe("repository delete contract", () => {
     const removed = await repo.remove("task-1", "owner-1", 1);
 
     expect(removed).toEqual({ ok: false, error: { code: "CONFLICT" } });
-  });
-});
-
-describe("repository project contract", () => {
-  it("updates projects atomically with version increments", async () => {
-    await repo.insert(taskFixture({ id: "task-1", version: 1 }));
-    await repo.insert(taskFixture({ id: "task-2", version: 1 }));
-
-    const updated = await repo.bulkUpdateProject(
-      [
-        { id: "task-1", version: 1 },
-        { id: "task-2", version: 1 },
-      ],
-      "Yoriwake",
-    );
-
-    expect(updated.ok).toBe(true);
-    if (!updated.ok) return;
-    expect(updated.value.map((task: Task) => task.project)).toEqual(["Yoriwake", "Yoriwake"]);
-    expect(updated.value.map((task: Task) => task.version)).toEqual([2, 2]);
-  });
-
-  it("does not partially update on a stale bulk project input", async () => {
-    await repo.insert(taskFixture({ id: "task-1", project: null, version: 1 }));
-    await repo.insert(taskFixture({ id: "task-2", project: null, version: 2 }));
-
-    const updated = await repo.bulkUpdateProject(
-      [
-        { id: "task-1", version: 1 },
-        { id: "task-2", version: 1 },
-      ],
-      "dsh",
-    );
-
-    expect(updated).toEqual({ ok: false, error: { code: "CONFLICT" } });
-    const listed = await repo.list();
-    expect(listed.ok).toBe(true);
-    if (!listed.ok) return;
-    expect(listed.value.every((task) => task.project === null)).toBe(true);
   });
 });
 

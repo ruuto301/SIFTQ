@@ -1,5 +1,3 @@
-import { isProjectId } from "./project";
-
 export const TASK_STATUSES = ["do", "done", "skip"] as const;
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 
@@ -13,7 +11,6 @@ export type Task = {
   description: string;
   status: TaskStatus;
   working: boolean;
-  project: string | null;
   order: number;
   version: number;
   created_at: string;
@@ -24,7 +21,6 @@ export type DomainErrorCode =
   | "INVALID_TITLE"
   | "INVALID_DESCRIPTION"
   | "INVALID_STATUS"
-  | "INVALID_PROJECT"
   | "INVALID_WORKING"
   | "INVALID_ORDER"
   | "INVALID_BULK_INPUT"
@@ -41,10 +37,6 @@ export { err, ok } from "./result";
 
 export function isTaskStatus(value: unknown): value is TaskStatus {
   return typeof value === "string" && TASK_STATUSES.some((status) => status === value);
-}
-
-export function isTaskProject(value: unknown): value is string | null {
-  return value === null || isProjectId(value);
 }
 
 export function isTaskOrderValid(order: number): boolean {
@@ -112,14 +104,6 @@ export function changeTaskStatuses(
   return changeTasks(tasks, (task) => changeTaskStatus(task, status), updatedAt);
 }
 
-export function changeTaskProjects(
-  tasks: readonly Task[],
-  project: string | null,
-  updatedAt?: string,
-): Result<Task[], DomainError> {
-  return changeTasks(tasks, (task) => changeTaskProject(task, project), updatedAt);
-}
-
 export function is_working(task: Task): boolean {
   return task.working;
 }
@@ -147,7 +131,6 @@ export type CreateTaskInput = {
   title: string;
   description: string;
   status?: TaskStatus;
-  project?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -167,7 +150,6 @@ export function createTask(input: CreateTaskInput): Result<Task, DomainError> {
     description: input.description,
     status: input.status ?? "do",
     working: false,
-    project: input.project ?? null,
     order: 1,
     version: 1,
     created_at: input.created_at,
@@ -179,10 +161,6 @@ export function changeTaskStatus(task: Task, status: TaskStatus): Result<Task, D
   return ok({ ...task, status });
 }
 
-export function changeTaskProject(task: Task, project: string | null): Result<Task, DomainError> {
-  return ok({ ...task, project });
-}
-
 export function changeTaskWorking(task: Task, working: boolean): Result<Task, DomainError> {
   return ok({ ...task, working });
 }
@@ -191,7 +169,6 @@ export type TaskPatch = {
   title?: string;
   description?: string;
   status?: TaskStatus;
-  project?: string | null;
   working?: boolean;
 };
 
@@ -210,10 +187,6 @@ export function parseTaskPatch(body: Record<string, unknown>): Result<TaskPatch,
   if ("status" in body) {
     if (!isTaskStatus(body["status"])) return err({ code: "INVALID_STATUS" });
     patch.status = body["status"];
-  }
-  if ("project" in body) {
-    if (!isTaskProject(body["project"])) return err({ code: "INVALID_PROJECT" });
-    patch.project = body["project"];
   }
   if ("working" in body) {
     if (typeof body["working"] !== "boolean") return err({ code: "INVALID_WORKING" });

@@ -1,7 +1,6 @@
 import type { FC } from "hono/jsx";
 import { TASK_STATUSES } from "../task";
 import type { Task, TaskStatus } from "../task";
-import type { Project } from "../project";
 import { TaskSidePanel } from "./TaskMeta";
 import { STATUS_DESCRIPTIONS, STATUS_DOT_CLASSES } from "./task-option-data";
 
@@ -53,9 +52,8 @@ const ChoiceLink: FC<{
 
 export const OptionMenu: FC<{
   task: Task;
-  projects: readonly Project[];
   listStatus?: TaskStatus;
-}> = ({ task, projects, listStatus = "do" }) => {
+}> = ({ task, listStatus = "do" }) => {
   const choices = TASK_STATUSES.map((status) => statusChoice(task, status));
   const selected = choices.filter((choice) => choice.selected);
   const suggestions = choices.filter((choice) => !choice.selected);
@@ -65,7 +63,7 @@ export const OptionMenu: FC<{
   );
 
   return (
-    <TaskSidePanel task={task} projects={projects} className="side-panel side-panel--popover-open" listStatus={listStatus}>
+    <TaskSidePanel task={task} className="side-panel side-panel--popover-open" listStatus={listStatus}>
       <section class="popover" aria-label="Apply status to this task">
         <h3>Apply status to this task</h3>
         <div class="status-group-title">Selected status</div>

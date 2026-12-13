@@ -1,6 +1,5 @@
 import { TASK_STATUSES } from "../task";
 import type { Task, TaskStatus } from "../task";
-import type { Project } from "../project";
 import { pageNavItems, replaceQueryToken, withQueryToken } from "../task-list";
 import type { TaskWorkingFilter } from "../task-list";
 import { TaskRow } from "../components/TaskRow";
@@ -165,27 +164,18 @@ function PageNav({
   );
 }
 
-function projectSearchToken(project: string | null): string {
-  return project === null ? "project:none" : `project:${project}`;
-}
-
 type TaskListFilterProps = {
   status: TaskStatus;
   working: TaskWorkingFilter | undefined;
   query: string | undefined;
-  projects: readonly Project[];
-  project: string | null | undefined;
 };
 
 function TaskLabelsFilter({
   status,
   working,
   query,
-  projects,
-  project,
 }: TaskListFilterProps) {
   const baseQuery = query ?? `is:${status}`;
-  const noneQuery = withQueryToken(baseQuery, "project:", null);
   const queryParam = (value: string) => `&q=${encodeURIComponent(value)}`;
   const labelsHref = (next: TaskWorkingFilter | null) => {
     const nextQuery = withQueryToken(baseQuery, "working:", next === null ? null : `working:${next}`);
@@ -193,7 +183,7 @@ function TaskLabelsFilter({
     return `/tasks?status=${status}${workingParam}${queryParam(nextQuery)}`;
   };
   return (
-    <details class={working !== undefined || project !== undefined ? "task-label-filter is-active" : "task-label-filter"}>
+    <details class={working !== undefined ? "task-label-filter is-active" : "task-label-filter"}>
       <summary class="button small">Filter</summary>
       <div class="task-label-menu">
         <div class="task-label-group-title">Labels</div>
@@ -206,25 +196,6 @@ function TaskLabelsFilter({
         <a class={working === "off" ? "is-selected" : undefined} href={labelsHref("off")}>
           working:off
         </a>
-        <div class="task-label-group-title">Projects</div>
-        <a class={project === undefined ? "is-selected" : undefined} href={`/tasks?status=${status}${queryParam(noneQuery)}`}>
-          All projects
-        </a>
-        <a
-          class={project === null ? "is-selected" : undefined}
-          href={`/tasks?status=${status}${queryParam(withQueryToken(baseQuery, "project:", projectSearchToken(null)))}`}
-        >
-          未分類
-        </a>
-        {projects.map((candidate) => (
-          <a
-            key={candidate.id}
-            class={project === candidate.id ? "is-selected" : undefined}
-            href={`/tasks?status=${status}${queryParam(withQueryToken(baseQuery, "project:", projectSearchToken(candidate.id)))}`}
-          >
-            {candidate.name}
-          </a>
-        ))}
       </div>
     </details>
   );
@@ -234,9 +205,7 @@ function TaskListSearch({
   status,
   working,
   query,
-  projects,
-  project,
-}: Omit<TaskListFilterProps, "status" | "working" | "query"> & {
+}: {
   status: TaskStatus;
   working: TaskWorkingFilter | undefined;
   query: string;
@@ -250,9 +219,9 @@ function TaskListSearch({
         name="q"
         aria-label="Search tasks"
         value={query}
-        placeholder="見積もり is:do project:Yoriwake working:on"
+        placeholder="見積もり is:do working:on"
       />
-      <TaskLabelsFilter status={status} working={working} query={query} projects={projects} project={project} />
+      <TaskLabelsFilter status={status} working={working} query={query} />
       <button class="button small task-search-button" type="submit" aria-label="Submit search" title="Search">
         <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
           <circle cx="8.5" cy="8.5" r="5.5" />
@@ -278,31 +247,12 @@ function TaskBulkStatusMenu() {
   );
 }
 
-function TaskBulkProjectMenu({ projects }: { projects: readonly Project[] }) {
-  return (
-    <details class="task-bulk-menu">
-      <summary class="button small">Project</summary>
-      <div class="task-bulk-menu-items">
-        <button type="button" data-task-project="" key="none">
-          未分類
-        </button>
-        {projects.map((candidate) => (
-          <button type="button" data-task-project={candidate.id} key={candidate.id}>
-            {candidate.name}
-          </button>
-        ))}
-      </div>
-    </details>
-  );
-}
-
 function TaskListToolbar({
   hasTasks,
   status,
   working,
   query,
-  projects,
-}: { hasTasks: boolean } & Omit<TaskListFilterProps, "project">) {
+}: { hasTasks: boolean } & TaskListFilterProps) {
   return (
     <>
       <div class="task-list-toolbar">
@@ -318,7 +268,6 @@ function TaskListToolbar({
         <div class="task-bulk-actions">
           <div data-task-bulk-actions>
             <TaskBulkStatusMenu />
-            <TaskBulkProjectMenu projects={projects} />
           </div>
           <button
             class="button small button--danger"
@@ -338,29 +287,17 @@ function TaskListToolbar({
 
 function TaskListRows({
   tasks,
-  projects,
   status,
 }: {
   tasks: readonly Task[];
-  projects: readonly Project[];
   status: TaskStatus;
 }) {
-  // The row shows the display name, which can differ from the id (for example 生活 / life).
-  const names = new Map(projects.map((project) => [project.id, project.name]));
   return (
     <div class="list" aria-label="Task list">
       {tasks.length === 0 ? (
         <p class="task-list-empty">該当するtaskはありません。</p>
       ) : (
-        tasks.map((task) => {
-          const name = task.project === null ? undefined : names.get(task.project);
-          // `projectName` is omitted rather than passed as undefined (exactOptionalPropertyTypes).
-          return name === undefined ? (
-            <TaskRow key={task.id} task={task} listStatus={status} />
-          ) : (
-            <TaskRow key={task.id} task={task} listStatus={status} projectName={name} />
-          );
-        })
+        tasks.map((task) => <TaskRow key={task.id} task={task} listStatus={status} />)
       )}
     </div>
   );
@@ -374,8 +311,6 @@ export function TaskListPage({
   currentPage,
   totalPages,
   queryInUrl,
-  projects,
-  project,
 }: {
   tasks: readonly Task[];
   status: TaskStatus;
@@ -384,8 +319,6 @@ export function TaskListPage({
   currentPage: number;
   totalPages: number;
   queryInUrl: string | undefined;
-  projects: readonly Project[];
-  project: string | null | undefined;
 }) {
   return (
     <div class="page page--list" data-state="normal">
@@ -394,24 +327,21 @@ export function TaskListPage({
           <h1 class="page-title">Tasks</h1>
           <p class="muted">GitHub Issues-like task list.</p>
         </div>
-        <NewTaskLink project={project} />
+        <NewTaskLink />
       </div>
       <div class="task-list-shell" data-task-list>
         <TaskListSearch
           status={status}
           working={working}
           query={query}
-          projects={projects}
-          project={project}
         />
         <TaskListToolbar
           hasTasks={tasks.length > 0}
           status={status}
           working={working}
           query={queryInUrl}
-          projects={projects}
         />
-        <TaskListRows tasks={tasks} projects={projects} status={status} />
+        <TaskListRows tasks={tasks} status={status} />
       </div>
       <PageNav
         status={status}

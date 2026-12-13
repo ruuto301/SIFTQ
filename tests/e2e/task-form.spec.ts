@@ -45,7 +45,7 @@ test("filters the task list by status and retains it after reload", async ({ pag
   await expect(page.locator('a[href="/tasks?status=do"][aria-current="true"]')).toBeVisible();
   await expectTaskVisibleInList(page, `E2E filter do ${suffix}`, "do");
 });
-test("keeps new-task inputs while changing Status and Project", async ({ page }) => {
+test("keeps new-task inputs while changing Status", async ({ page }) => {
   const title = `Retained title ${Date.now()}`;
   await signIn(page);
 
@@ -58,16 +58,11 @@ test("keeps new-task inputs while changing Status and Project", async ({ page })
   await expect(page.getByLabel("Title")).toHaveValue(title);
   await expect(descriptionEditor(page)).toHaveText("Retained description");
 
-  await page.getByLabel("Project").selectOption("affiliate");
-  await expect(page.getByLabel("Title")).toHaveValue(title);
-  await expect(descriptionEditor(page)).toHaveText("Retained description");
-
   await page.getByRole("button", { name: "Create" }).click();
   await expect(page.getByRole("heading", { name: "Tasks" })).toBeVisible();
   await expectTaskVisibleInList(page, title, "done");
   await page.getByText(title, { exact: true }).click();
   await expect(page.locator("#task-meta .status--done")).toHaveText("done");
-  await expect(page.getByLabel("Project")).toHaveValue("affiliate");
 });
 test("dismisses new task Status popover when clicking outside", async ({ page }) => {
   await signIn(page);
@@ -107,7 +102,7 @@ test("dismisses task detail Status popover when clicking outside", async ({ page
   await signIn(page);
 
   const title = `E2E popover task ${Date.now()}`;
-  await page.goto("/tasks/new?status=do&project=affiliate");
+  await page.goto("/tasks/new?status=do");
   await page.getByLabel("Title").fill(title);
   await page.getByRole("button", { name: "Create" }).click();
   await expect(page.getByRole("heading", { name: "Tasks" })).toBeVisible();
@@ -115,12 +110,11 @@ test("dismisses task detail Status popover when clicking outside", async ({ page
 
   await dismissPopover(page, "status");
   await expect(page.locator("#task-meta .status--do")).toHaveText("do");
-  await expect(page.getByLabel("Project")).toHaveValue("affiliate");
 });
 
-async function saveAfterMetaChange(page: Page, kind: "status" | "project", value: string) {
-  const title = `E2E ${kind} save ${Date.now()}`;
-  const description = `E2E ${kind} draft`;
+async function saveAfterMetaChange(page: Page, value: string) {
+  const title = `E2E status save ${Date.now()}`;
+  const description = `E2E status draft`;
 
   await page.goto("/tasks/new");
   await page.getByLabel("Title").fill(title);
@@ -139,39 +133,26 @@ async function saveAfterMetaChange(page: Page, kind: "status" | "project", value
 
   const version = page.locator("#task-version");
   const beforeMetaChange = await version.inputValue();
-  if (kind === "status") {
-    await page.getByRole("link", { name: /^Status/ }).click();
-    await page.locator('[aria-label="Apply status to this task"] .status-choice', { hasText: value }).click();
-  } else {
-    await page.getByLabel("Project").selectOption(value);
-  }
+  await page.getByRole("link", { name: /^Status/ }).click();
+  await page.locator('[aria-label="Apply status to this task"] .status-choice', { hasText: value }).click();
   await expect(version).not.toHaveValue(beforeMetaChange);
   await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), draftKey)).toContain(draftTitle);
   await page.getByRole("button", { name: "Save" }).click();
 
   await expect(page).toHaveURL(/\/tasks$/);
   await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), draftKey)).toBeNull();
-  if (kind === "status") {
-    await expectTaskVisibleInList(page, draftTitle, value);
-  } else {
-    await expectTaskVisibleInList(page, draftTitle, "do");
-  }
+  await expectTaskVisibleInList(page, draftTitle, value);
 }
 test("saves after changing task status", async ({ page }) => {
   await signIn(page);
 
-  await saveAfterMetaChange(page, "status", "done");
-});
-test("saves after changing task project", async ({ page }) => {
-  await signIn(page);
-
-  await saveAfterMetaChange(page, "project", "affiliate");
+  await saveAfterMetaChange(page, "done");
 });
 test("persists an edit and displays a conflict from a stale editor", async ({ page }) => {
   await signIn(page);
 
   const title = `E2E concurrent task ${Date.now()}`;
-  await page.goto("/tasks/new?status=do&project=affiliate");
+  await page.goto("/tasks/new?status=do");
   await page.getByLabel("Title").fill(title);
   await page.getByRole("button", { name: "Create" }).click();
   await expect(page.getByRole("heading", { name: "Tasks" })).toBeVisible();

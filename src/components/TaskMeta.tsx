@@ -1,26 +1,21 @@
 import type { FC } from "hono/jsx";
 import type { JSX } from "hono/jsx/jsx-runtime";
-import type { Project } from "../project";
 import type { Task, TaskStatus } from "../task";
-import { ProjectOptions } from "./ProjectOptions";
 
-export const TaskMeta: FC<{ task: Task; projects: readonly Project[]; listStatus?: TaskStatus }> = ({
+export const TaskMeta: FC<{ task: Task; listStatus?: TaskStatus }> = ({
   task,
-  projects,
   listStatus = "do",
-}) => <TaskSidePanel task={task} projects={projects} listStatus={listStatus} />;
+}) => <TaskSidePanel task={task} listStatus={listStatus} />;
 
 export const TaskSidePanel: FC<{
   task: Task;
-  projects: readonly Project[];
   className?: string;
   children?: JSX.Element;
   listStatus?: TaskStatus;
-}> = ({ task, projects, className = "side-panel", children, listStatus = "do" }) => {
+}> = ({ task, className = "side-panel", children, listStatus = "do" }) => {
   const statusQuery = `&status=${listStatus}`;
   const detailPath = `/tasks/${task.id}?from=tasks${statusQuery}`;
   const statusPath = `/tasks/${task.id}/status/menu?from=tasks${statusQuery}`;
-  const projectPath = `/tasks/${task.id}/project?from=tasks${statusQuery}`;
 
   return (
     <aside
@@ -38,21 +33,6 @@ export const TaskSidePanel: FC<{
       >
         {task.status}
       </a>
-      <div class="meta-row meta-row--spaced">
-        <h2>Project</h2>
-      </div>
-      <select
-        class={task.project === null ? "project-select project-select--none" : "project-select"}
-        name="project"
-        aria-label="Project"
-        hx-post={projectPath}
-        hx-trigger="change"
-        hx-vals={JSON.stringify({ version: task.version })}
-        hx-target="#task-meta"
-        hx-swap="innerHTML"
-      >
-        <ProjectOptions projects={projects} selected={task.project} />
-      </select>
       <div class="meta-row meta-row--spaced">
         <h2>Working</h2>
       </div>

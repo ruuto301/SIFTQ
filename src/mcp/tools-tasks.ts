@@ -33,7 +33,6 @@ async function loadTasks(ctx: ToolContext): Promise<Task[] | ToolResult> {
 
 type TaskListFilters = {
   status: TaskStatus | undefined;
-  project: string | null;
   query: string | null;
   working: boolean | null;
   limit: number | null;
@@ -42,8 +41,6 @@ type TaskListFilters = {
 function readListFilters(args: Record<string, unknown>): TaskListFilters | ToolResult {
   const status = args["status"];
   if (status !== undefined && !isTaskStatus(status)) return errorContent("INVALID_STATUS", "status must be do, done or skip");
-  const project = readString(args, "project");
-  if (args["project"] !== undefined && project === null) return errorContent("INVALID_PROJECT", "project must be a string");
   const query = readString(args, "query");
   if (args["query"] !== undefined && query === null) return errorContent("INVALID_INPUT", "query must be a string");
   const working = readOptionalBoolean(args, "working");
@@ -52,13 +49,12 @@ function readListFilters(args: Record<string, unknown>): TaskListFilters | ToolR
   if (limit !== null && (limit <= 0 || limit > LIST_LIMIT_MAX)) {
     return errorContent("INVALID_INPUT", `limit must be between 1 and ${LIST_LIMIT_MAX}`);
   }
-  return { status: isTaskStatus(status) ? status : undefined, project, query, working, limit };
+  return { status: isTaskStatus(status) ? status : undefined, query, working, limit };
 }
 
 function applyListFilters(tasks: readonly Task[], filters: TaskListFilters): Task[] {
   let filtered = sortTasksByOrder(tasks);
   if (filters.status !== undefined) filtered = filtered.filter((task) => task.status === filters.status);
-  if (filters.project !== null) filtered = filtered.filter((task) => (task.project ?? "") === filters.project);
   if (filters.query !== null && filters.query.trim() !== "") filtered = filtered.filter(taskTextFilter(filters.query));
   if (filters.working !== null) filtered = filtered.filter(taskWorkingFilter(filters.working ? "on" : "off"));
   return filters.limit === null ? filtered : filtered.slice(0, filters.limit);
@@ -66,12 +62,11 @@ function applyListFilters(tasks: readonly Task[], filters: TaskListFilters): Tas
 
 const listTasks: McpTool = {
   name: "list_tasks",
-  description: "List tasks ordered by their stored order. Optional filters: status, project, query (text), working, limit.",
+  description: "List tasks ordered by their stored order. Optional filters: status, query (text), working, limit.",
   scope: "read",
   inputSchema: schema(
     {
       status: TASK_STATUS_SCHEMA,
-      project: { type: "string", description: "project id, or empty string for unassigned" },
       query: { type: "string", description: "text matched against the task title and description" },
       working: { type: "boolean" },
       limit: { type: "integer", minimum: 1, maximum: LIST_LIMIT_MAX },
@@ -100,22 +95,19 @@ const getTask: McpTool = {
 
 const taskSummary: McpTool = {
   name: "task_summary",
-  description: "Count tasks by status and by project. Useful as a first call to understand the board.",
+  description: "Count tasks by status. Useful as a first call to understand the board.",
   scope: "read",
   inputSchema: schema({}),
   handler: async (ctx) => {
     const tasks = await loadTasks(ctx);
     if (!Array.isArray(tasks)) return tasks;
     const byStatus: Record<string, number> = { do: 0, done: 0, skip: 0 };
-    const byProject: Record<string, number> = {};
     let working = 0;
     for (const task of tasks) {
       byStatus[task.status] = (byStatus[task.status] ?? 0) + 1;
-      const project = task.project ?? "";
-      byProject[project] = (byProject[project] ?? 0) + 1;
       if (task.working) working += 1;
     }
-    return jsonContent({ total: tasks.length, working, by_status: byStatus, by_project: byProject });
+    return jsonContent({ total: tasks.length, working, by_status: byStatus });
   },
 };
 
@@ -127,7 +119,6 @@ type CreateTaskInputResult =
         title: string;
         description: string;
         status: TaskStatus | undefined;
-        project: string | null;
         first: boolean;
       };
     };
@@ -139,10 +130,6 @@ function readCreateTaskInput(args: Record<string, unknown>): CreateTaskInputResu
   if (!isTaskDescriptionValid(description)) return { ok: false, error: "INVALID_DESCRIPTION" };
   const status = args["status"];
   if (status !== undefined && !isTaskStatus(status)) return { ok: false, error: "INVALID_STATUS" };
-  const project = args["project"];
-  if (project !== undefined && project !== null && typeof project !== "string") {
-    return { ok: false, error: "INVALID_PROJECT" };
-  }
   const position = args["position"];
   if (position !== undefined && position !== "first" && position !== "last") {
     return { ok: false, error: "INVALID_INPUT" };
@@ -153,7 +140,6 @@ function readCreateTaskInput(args: Record<string, unknown>): CreateTaskInputResu
       title: title.trim(),
       description,
       status: isTaskStatus(status) ? status : undefined,
-      project: typeof project === "string" ? project : null,
       first: position === "first",
     },
   };
@@ -168,7 +154,6 @@ const createTaskTool: McpTool = {
       title: { type: "string" },
       description: { type: "string" },
       status: TASK_STATUS_SCHEMA,
-      project: { type: ["string", "null"] },
       position: { type: "string", enum: ["first", "last"] },
     },
     ["title"],
@@ -190,7 +175,6 @@ const createTaskTool: McpTool = {
       title: input.value.title,
       description: input.value.description,
       ...(input.value.status === undefined ? {} : { status: input.value.status }),
-      project: input.value.project,
       created_at: nowIso(),
       updated_at: nowIso(),
     });
@@ -212,7 +196,6 @@ const updateTask: McpTool = {
       title: { type: "string" },
       description: { type: "string" },
       status: TASK_STATUS_SCHEMA,
-      project: { type: ["string", "null"] },
       working: { type: "boolean" },
     },
     ["id", "version"],
@@ -252,7 +235,7 @@ const reorderTasks: McpTool = {
   },
 };
 
-async function bulkEdit(ctx: ToolContext, args: Record<string, unknown>, mode: "status" | "project" | "delete"): Promise<ToolResult> {
+async function bulkEdit(ctx: ToolContext, args: Record<string, unknown>, mode: "status" | "delete"): Promise<ToolResult> {
   const inputs = readVersionInputs(args["tasks"]);
   if (inputs === null) return errorContent("INVALID_INPUT", "tasks must be a non-empty list of {id, version}");
   if (mode === "delete") {
@@ -260,16 +243,9 @@ async function bulkEdit(ctx: ToolContext, args: Record<string, unknown>, mode: "
     if (!removed.ok) return repositoryError(removed.error.code);
     return jsonContent({ deleted: inputs.length });
   }
-  if (mode === "status") {
-    const status = args["status"];
-    if (!isTaskStatus(status)) return errorContent("INVALID_STATUS", "status must be do, done or skip");
-    const updated = await ctx.tasks.bulkUpdateStatus(inputs, status);
-    if (!updated.ok) return repositoryError(updated.error.code);
-    return jsonContent(updated.value);
-  }
-  const project = args["project"];
-  if (project !== null && typeof project !== "string") return errorContent("INVALID_PROJECT", "project must be a string or null");
-  const updated = await ctx.tasks.bulkUpdateProject(inputs, project);
+  const status = args["status"];
+  if (!isTaskStatus(status)) return errorContent("INVALID_STATUS", "status must be do, done or skip");
+  const updated = await ctx.tasks.bulkUpdateStatus(inputs, status);
   if (!updated.ok) return repositoryError(updated.error.code);
   return jsonContent(updated.value);
 }
@@ -280,14 +256,6 @@ const bulkStatus: McpTool = {
   scope: "write",
   inputSchema: schema({ tasks: { type: "array", items: { type: "object" } }, status: TASK_STATUS_SCHEMA }, ["tasks", "status"]),
   handler: async (ctx, args) => bulkEdit(ctx, args, "status"),
-};
-
-const bulkProject: McpTool = {
-  name: "bulk_update_task_project",
-  description: "Move up to 50 tasks to a project (null clears the project).",
-  scope: "write",
-  inputSchema: schema({ tasks: { type: "array", items: { type: "object" } }, project: { type: ["string", "null"] } }, ["tasks", "project"]),
-  handler: async (ctx, args) => bulkEdit(ctx, args, "project"),
 };
 
 const bulkDelete: McpTool = {
@@ -307,6 +275,5 @@ export const TASK_TOOLS: McpTool[] = [
   deleteTask,
   reorderTasks,
   bulkStatus,
-  bulkProject,
   bulkDelete,
 ];

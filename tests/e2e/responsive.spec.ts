@@ -52,14 +52,14 @@ test("keeps every screen free of horizontal scrolling across the breakpoints (Is
   // A task detail needs a real id; create one so `/tasks/<id>` is covered too.
   await page.goto("/tasks");
   const title = `responsive detail ${Date.now()}`;
-  await createTask(page, title, "Yoriwake");
+  await createTask(page, title);
   const detailPath = await page
     .locator("[data-task-row]", { hasText: title })
     .locator(".task-row-link")
     .getAttribute("href");
   if (detailPath === null) throw new Error("The task detail path is missing");
 
-  const paths = ["/ideas", "/tasks", "/tasks/new", detailPath, "/ds", "/settings", "/connections"];
+  const paths = ["/ideas", "/tasks", "/tasks/new", detailPath, "/ds", "/connections"];
   for (const width of [320, 360, 390, 412, 768, 960, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     for (const path of paths) {
@@ -82,7 +82,7 @@ test("keeps the DS detail and the back control working on a narrow screen (Issue
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/tasks");
   const title = `ds narrow detail ${Date.now()}`;
-  await createTask(page, title, "Yoriwake");
+  await createTask(page, title);
 
   await page.goto("/ds");
   // The deferred DS script attaches the back control, so wait for the full load.
@@ -133,26 +133,4 @@ test("keeps the DS status pills at their normal height and the list inside the v
   expect(await page.evaluate(() => document.documentElement.scrollHeight))
     .toBeLessThanOrEqual(844 + 24);
   await expectNoHorizontalOverflow(page);
-});
-
-test("wraps the settings project rows without overlap or overflow (Issue #804)", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await signIn(page);
-  await page.goto("/settings");
-  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
-  await expectNoHorizontalOverflow(page);
-
-  const row = page.locator("[data-settings-row]", { hasText: "Yoriwake" });
-  await expect(row).toHaveCount(1);
-  const name = await row.locator("[data-project-name-label]").boundingBox();
-  const count = await row.locator(".settings-row__count").boundingBox();
-  const remove = await row.getByRole("button", { name: "削除" }).boundingBox();
-  if (name === null || count === null || remove === null) {
-    throw new Error("The settings row bounds are missing");
-  }
-  // The name owns a full row, so it never sits on top of the count or the actions.
-  expect(name.x + name.width).toBeLessThanOrEqual(390);
-  expect(count.y).toBeGreaterThanOrEqual(name.y + name.height);
-  expect(remove.x + remove.width).toBeLessThanOrEqual(390);
-  expect(await row.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
 });
