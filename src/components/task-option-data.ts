@@ -11,5 +11,3 @@ export const STATUS_DOT_CLASSES: Record<TaskStatus, string> = {
   done: "status-dot status-dot--done",
   skip: "status-dot status-dot--skip",
 };
-
-export const PROJECT_NONE_LABEL = "未分類";

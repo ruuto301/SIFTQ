@@ -145,11 +145,6 @@
     "removal": "ファイル単位のテストを追加したとき。"
   },
   {
-    "path": "src/mcp/tools-projects.ts",
-    "reason": "Project 系 MCP ツールは tests/mcp.test.ts が検証するため。",
-    "removal": "ファイル単位のテストを追加したとき。"
-  },
-  {
     "path": "src/repository/oauth-repository.ts",
     "reason": "OAuth リポジトリの契約は tests/d1-oauth-repository.test.ts と tests/MemoryOAuthRepository.test.ts が検証するため。",
     "removal": "ファイル単位のテストを追加したとき。"
@@ -177,11 +172,6 @@
   {
     "path": "src/routes/idea-screens.tsx",
     "reason": "MK画面はMK契約テストが描画結果を検証するため。",
-    "removal": "ファイル単位のテストを追加したとき。"
-  },
-  {
-    "path": "src/styles/settings.ts",
-    "reason": "集約したSTYLES_CSSのstyles.test.tsが検証するため。",
     "removal": "ファイル単位のテストを追加したとき。"
   },
   {

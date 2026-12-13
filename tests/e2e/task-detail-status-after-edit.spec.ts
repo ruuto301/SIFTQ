@@ -37,16 +37,6 @@ test("title update then Status operation stays interactive", async ({ page }) =>
   await changeStatus(page, "done");
 });
 
-test("project update then Status operation stays interactive", async ({ page }) => {
-  const title = `E2E 477 project ${Date.now()}`;
-  await signIn(page);
-  await createTask(page, title);
-  await openTaskFromList(page, title, "do");
-  await page.getByLabel("Project").selectOption("affiliate");
-  await expect(page.getByLabel("Project")).toHaveValue("affiliate");
-  await changeStatus(page, "skip");
-});
-
 test("description selection left idle does not freeze Status", async ({ page }) => {
   const title = `E2E 477 selection ${Date.now()}`;
   const description = `selected description ${Date.now()}`;

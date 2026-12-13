@@ -9,7 +9,6 @@ import type { DescriptionTab } from "../components/DescriptionTabs";
 import { TaskMeta } from "../components/TaskMeta";
 import { NewTaskMeta } from "../components/NewTaskMeta";
 import type { NewTaskState } from "../components/NewTaskMeta";
-import type { Project } from "../project";
 import type { Task, TaskStatus } from "../task";
 
 function TitleField({ value }: { value?: string }) {
@@ -91,11 +90,9 @@ function TaskFormActions({ submitLabel, cancelHref }: { submitLabel: string; can
 
 export function NewTaskForm({
   state,
-  projects,
   error,
 }: {
   state: NewTaskState;
-  projects: readonly Project[];
   error?: string;
 }) {
   return (
@@ -110,7 +107,7 @@ export function NewTaskForm({
           <DescriptionField defaultTab="edit" />
           <TaskFormActions submitLabel="Create" cancelHref="/tasks" />
         </div>
-        <NewTaskMeta state={state} projects={projects} />
+        <NewTaskMeta state={state} />
       </form>
     </div>
   );
@@ -118,12 +115,10 @@ export function NewTaskForm({
 
 export function TaskDetailPage({
   task,
-  projects,
   error,
   listStatus = "do",
 }: {
   task: Task;
-  projects: readonly Project[];
   error?: string;
   listStatus?: TaskStatus;
 }) {
@@ -156,7 +151,7 @@ export function TaskDetailPage({
           <DescriptionField defaultTab={descriptionDefaultTab(task.description)}>{task.description}</DescriptionField>
           <TaskFormActions submitLabel="Save" cancelHref={cancelHref} />
         </form>
-        <TaskMeta task={task} projects={projects} listStatus={listStatus} />
+        <TaskMeta task={task} listStatus={listStatus} />
       </div>
     </div>
   );

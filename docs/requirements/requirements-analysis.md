@@ -63,41 +63,30 @@ Task Management MVP の振る舞いを、要求 ID、仕様 ID、BDD ID で追�
 
 | ID | 親要求 | 仕様 | BDD |
 | --- | --- | --- | --- |
-| SPEC-TM-001 | REQ-TM-001 | Task は title、description、status、project、working、order を持つ。 | BDD-TM-001 |
+| SPEC-TM-001 | REQ-TM-001 | Task は title、description、status、working、order を持つ。 | BDD-TM-001 |
 | SPEC-TM-045 | REQ-TM-029 | desc のエディタでは Tab で 1 段（スペース 2 つ）のインデント、Shift+Tab で解除できる（Tab はフォーカス移動に使わない）。保存時に `\u00a0` を半角スペースへ正規化し、レンダラは先頭の 2 スペースを 1 段として `<ul>`/`<ol>` を入れ子に描く（深さ上限 4）。コードブロックは ``` フェンスを使う。 | BDD-TM-053 |
 | SPEC-TM-044 | REQ-TM-029 | desc の画像は既定で横 300px・縦 180px 以内の小さめ表示（`max-width: min(100%, 300px)` / `max-height: 180px` / `object-fit: contain`・比率維持）とし、画像の下の「大きく表示」で本文幅まで広げられる。同じ画像を複数含むクリップボードでも 1 回の貼り付けで挿入する画像は 1 枚とする。 | BDD-TM-052 |
 | SPEC-TM-043 | REQ-TM-029 | desc の画像は本文幅を上限にした原寸で表示し（拡大しない）、高さが 320px を超える場合は 320px に収めて全体を見せる（`object-fit: contain`・切り取らない）。画像を押すと原寸のライトボックスを開き、`Esc` / 背景クリック / 閉じるで閉じる。編集中の画像にも同じ上限を適用する。 | BDD-TM-051 |
-| SPEC-TM-002 | REQ-TM-001, REQ-TM-003 | Task は project を 1 つ持ち、`projects.id` または未設定をとる。未知の project は受け付けない。 | BDD-TM-002 |
-| SPEC-TM-003 | REQ-TM-001 | Task list の検索は `project:<id>` で指定 project、`project:none` で未設定の Task に絞り込む。 | BDD-TM-003 |
-| SPEC-TM-004 | REQ-TM-004 | ユーザーは選択した複数 Task の project を一括で設定し、未設定へ戻せる。 | BDD-TM-004 |
+| SPEC-TM-003 | REQ-TM-001 | Task list の検索は `is:<status>` と `working:<on/off>` とフリーワードで絞り込む。 | BDD-TM-003 |
 | SPEC-TM-005 | REQ-TM-003 | ユーザーは Task の title と description を作成・編集できる。 | BDD-TM-005 |
-| SPEC-TM-006 | REQ-TM-004 | DS の Task 一覧は project ごとにグループ化し、`sort_order` の昇順、未設定を最後に表示する。 | BDD-TM-006 |
-| SPEC-TM-007 | REQ-TM-003 | status を完了または見送りに変更しても、Task の project は保持される。 | BDD-TM-007 |
+| SPEC-TM-006 | REQ-TM-004 | DS は 1 ユーザー 1 メモの単一ペイン画面とし、description（編集 / プレビュータブ）を扱う。 | BDD-TM-006 |
+| SPEC-TM-007 | REQ-TM-003 | status を完了または見送りに変更しても、Task の他属性は保持される。 | BDD-TM-007 |
 | SPEC-TM-008 | REQ-TM-005 | モック BE プレビューはログイン後に Task list、Ideas、DS の固定初期データを表示する。 | BDD-TM-010 |
 | SPEC-TM-009 | REQ-TM-006 | 選択タスクの delete は確認ダイアログを表示し、確認後に完全削除する。 | BDD-TM-015 |
 | SPEC-TM-010 | REQ-TM-007 | Task list は `do`、`done`、`skip` の status filter を持ち、選択した status の task だけを表示する。初期値は `do` とし、選択状態を再読み込み後も維持する。 | BDD-TM-016 |
 | SPEC-TM-011 | REQ-TM-003 | New task と Task detail の description 編集領域では http/https URL をリンクとして表示し、通常クリックは同じタブ、Ctrl/Command クリックは別タブで開く。保存値はプレーンテキストとする。 | BDD-TM-017 |
 | SPEC-TM-012 | REQ-TM-003 | description に http/https URL を貼り付けると編集領域内でリンクとして表示する。Markdown、HTML、その他のリッチテキスト記法は解釈しない。 | BDD-TM-018 |
 | SPEC-TM-013 | REQ-TM-007 | Task list は status 絞り込み後の件数を25件単位でページ分割し、ページ番号と前へ/次へで移動する。不正なページ指定は1ページ目へ、範囲超過は最終ページへ寄せる。 | BDD-TM-019 |
-| SPEC-TM-019 | REQ-TM-010 | DS の左ペインは task を project 間でドラッグ&ドロップして project を変更でき、project 見出しをドラッグ&ドロップして `sort_order` を並び替えられる。`未分類` は並び替えの対象外とし、失敗時は元の表示へ戻す。 | BDD-TM-025 |
-| SPEC-TM-020 | REQ-TM-011 | DS の project グループ内の task は `order` の昇順（同値は id 順）で並び、ドラッグ&ドロップした位置の順序を `order` として保存する。失敗時は元の表示へ戻す。 | BDD-TM-026 |
-| SPEC-TM-021 | REQ-TM-012 | DS の右ペインは、選択中 task の title を title 入力欄に表示する。title は 1 か所だけ表示する。未選択時は選択を促す案内を表示する。 | BDD-TM-027 |
-| SPEC-TM-022 | REQ-TM-013 | DS 左ペインの status タブ直下で task を作成できる。status は選択中タブ、project は追加先 select（既定は選択中 task、`未分類` も選べる）とし、作成した task は該当 project グループへ追加して件数を更新する。失敗時は入力内容を保持してエラーを表示する。 | BDD-TM-028 |
-| SPEC-TM-023 | REQ-TM-014 | DS 左ペインの project グループは 2px の黒枠で囲み、見出しバーを枠の上辺にする。枠は中身の高さに追従し、task の追加・削除・折りたたみで伸縮する。task が増えても他のグループは潰れず、一覧側がスクロールする。 | BDD-TM-029 |
-| SPEC-TM-024 | REQ-TM-015 | DS の task 行の右クリックメニューは、先頭に task 名と `status ・ project` を表示する。`status` は `do` / `done` / `skip` のピル（現在値は黒地 + 白文字）、`project` は現在の project 名と `▸`、続いて `copy title` と `copy id`、区切りの下に `working`（`on` / `off`）と `delete` を表示する。`copy id` は選択行の task id をクリップボードへ入れ、成功 / 失敗を通知する。文言は英語に統一し、task detail を開く / リンクをコピーは持たない。 | BDD-TM-030 |
-| SPEC-TM-025 | REQ-TM-016 | DS の composer で作成した task は所属 project グループの先頭に挿入し、既存 task の `order` は `+1` する。グループが折りたたまれている場合は折りたたんだまま件数だけを更新する。`/tasks` の新規作成は従来どおり末尾に追加する。 | BDD-TM-031 |
-| SPEC-TM-026 | REQ-TM-017 | `POST /mcp` は OAuth のアクセストークンで認可し、`initialize` / `notifications/initialized` / `ping` / `tools/list` / `tools/call` を提供する。`read` スコープは読み取りツールのみ、`write` スコープは tasks / projects の全操作を実行できる。書き込みは `version` 必須で、不一致はエラー結果を返す。未認証は 401 と `WWW-Authenticate: Bearer resource_metadata=...` を返す。 | BDD-TM-032 |
+| SPEC-TM-020 | REQ-TM-011 | Task は `order` の昇順（同値は id 順）で並び替える。失敗時は元の表示へ戻す。 | BDD-TM-026 |
+| SPEC-TM-022 | REQ-TM-013 | API から status を指定して task を作成できる。 | BDD-TM-028 |
+| SPEC-TM-025 | REQ-TM-016 | `position: "first"` で作成した task は先頭に挿入し、既存 task の `order` は `+1` する。 | BDD-TM-031 |
+| SPEC-TM-026 | REQ-TM-017 | `POST /mcp` は OAuth のアクセストークンで認可し、`initialize` / `notifications/initialized` / `ping` / `tools/list` / `tools/call` を提供する。`read` スコープは読み取りツールのみ、`write` スコープは tasks / ds / ideas の全操作を実行できる。書き込みは `version` 必須で、不一致はエラー結果を返す。未認証は 401 と `WWW-Authenticate: Bearer resource_metadata=...` を返す。 | BDD-TM-032 |
 | SPEC-TM-027 | REQ-TM-017 | 外部クライアントへの委任は OAuth 2.1（認可コード + PKCE + 動的クライアント登録）で行う。ユーザーは同意画面で `read` / `write` を許可し、`/connections` からいつでも失効できる。トークンはハッシュのみ保存し、更新トークンは回転する。 | BDD-TM-033 |
-| SPEC-TM-026 | REQ-TM-017 | DS 右ペインの `description` タブは、選択中 task の description を初期表示から描画する。description が空のときはプレースホルダを表示する。 | BDD-TM-032 |
-| SPEC-TM-027 | REQ-TM-018 | DS のタスク削除は、既存の中央モーダル（`.matrix-modal`）を使った確認ダイアログを経由する。ダイアログはビューポート中央に表示し、`キャンセル`・`Escape`・背景クリックでは削除せず、`削除` で削除する。ブラウザ標準の `window.confirm` は使わない。 | BDD-TM-033 |
-| SPEC-TM-028 | REQ-TM-019 | project の一覧は `Yoriwake` / `affiliate` / `customer_portal` / `生活` とし、未設定は `未分類` として扱う。`生活` は id `life`・表示名 `生活` を持つ。タスク一覧の project ラベルは id ではなく表示名を表示する。 | BDD-TM-034 |
-| SPEC-TM-029 | REQ-TM-020 | `/settings` にプロジェクト一覧を表示し、追加・改名・並べ替え・削除を行える。削除するとそのプロジェクトのタスクは未分類（`project = NULL`）へ移り、タスクは削除しない。確認ダイアログには移動するタスク件数を表示する。 | BDD-TM-035 |
-| SPEC-TM-030 | REQ-TM-021 | DS の右ペインは選択中 task の detail を常に表示し、title と description を編集して `PATCH /api/tasks/<id>` で保存する。保存に成功したら version と左ペインのカード title を更新し、409 のときは入力を保持してエラーを表示する。 | BDD-TM-036 |
 | SPEC-TM-031 | REQ-TM-022 | Ideas 画面の色絞り込みは 7 色のみとし、選択中の色をもう一度押すと解除する。サイドバーに `＋ 新規メモ` を置き、検索は `メモを検索（タイトル / 本文）` と解除の × を、選択は `☑ 選択` を、入力欄は `新しいメモのタイトル` と `本文。Ctrl+V で画像を貼り付けできます。` を表示する。 | BDD-TM-037 |
 | SPEC-TM-032 | REQ-TM-023 | 全画面は無彩色（彩度 0）のモノクロームとし、ページ `#cccccc`、面板 `#d8d8d8`、操作要素 `#e4e4e4`、本文 `#303030`、補助 `#555555` を使う。一覧・パネル・ポップオーバー・操作要素は 2px `#1f1f1f` の黒縁、黒地の要素は `#262626` + 2px `#dcdcdc` の軟白縁、タスク一覧は外周 1 枠で行間は 1px `#bdbdbd` のヘアライン、ドロップダウンは本体 2px・項目 1px の黒縁とする。本文は Atkinson Hyperlegible と Noto Sans JP を優先するフォントスタック、行間 1.7 とし、文字コントラスト 4.5:1 以上・境界 3:1 以上を満たす（外部フォントは読み込まない）。 | BDD-TM-038 |
 | SPEC-TM-033 | REQ-TM-024 | task の作成は、既存 task の `order` を 1 つずつ繰り下げてから新しい task を `order = 1` で挿入する。`/tasks` の新規作成フォームと `POST /api/tasks` の `position: "first"` で同じ並びになる。 | BDD-TM-039 |
-| SPEC-TM-034 | REQ-TM-025 | Tasks のラベル絞り込みは `Filter` という表示名で、検索入力欄と 🔍 の間（🔍 の左）に置く。`All labels` / `working:on` / `working:off` と Projects 節の選択肢は変えない。絞り込み中は `Filter` を黒地 `#262626` + 2px `#dcdcdc` 縁 + `#dcdcdc` 文字で反転表示する。絞り込みは検索と同じ 1 行に収まり、入力欄が縮んで並ぶ。 | BDD-TM-040 |
-| SPEC-TM-035 | REQ-TM-026 | DS 右ペインの title と description は入力が止まって 600ms 後に `PATCH /api/tasks/<id>` で自動保存する。`Ctrl`/`⌘` + `S` と `保存` ボタン、`Ctrl` + `Enter` は即時保存し、`Ctrl`/`⌘` + `S` ではブラウザ既定の保存を抑止する。案内文言 `Ctrl + S で保存 / Esc で取り消し` と `保存` ボタンを表示する。`Escape` は編集前の値へ戻して保留中の自動保存を取り消す。保存中は「保存中…」、成功時は「保存しました」、失敗時は「保存できませんでした」を表示し、保存中の入力は多重化せず最後の内容を保存する。失敗時も入力内容を保持する。 | BDD-TM-041 |
+| SPEC-TM-034 | REQ-TM-025 | Tasks のラベル絞り込みは `Filter` という表示名で、検索入力欄と 🔍 の間（🔍 の左）に置く。`All labels` / `working:on` / `working:off` を選択でき、絞り込み中は `Filter` を黒地 `#262626` + 2px `#dcdcdc` 縁 + `#dcdcdc` 文字で反転表示する。 | BDD-TM-040 |
+| SPEC-TM-035 | REQ-TM-026 | DS のメモは入力が止まって 600ms 後に `PUT /api/ds` で自動保存する。`Ctrl`/`⌘` + `S` と `保存` ボタンは即時保存し、`Ctrl`/`⌘` + `S` ではブラウザ既定の保存を抑止する。案内文言 `Ctrl + S で保存 / Esc で取り消し` と `保存` ボタンを表示する。`Escape` は編集前の値へ戻して保留中の自動保存を取り消す。保存中は「保存中…」、成功時は「保存しました」、失敗時は「保存できませんでした」を表示する。 | BDD-TM-041 |
 | SPEC-TM-036 | REQ-TM-027 | Tasks 一覧の checkbox は、直前にクリックした行を起点として Shift + クリックで起点から対象行までの範囲をまとめて選択する。範囲は対象行の新しい状態（選択 / 解除）に揃え、起点が無いときは通常の 1 件トグルとして扱う。全選択の変更と一括操作の完了で起点をリセットする。範囲選択は checkbox のみを対象とし、ページをまたがない。 | BDD-TM-042 |
 | SPEC-TM-037 | REQ-TM-028 | Tasks の選択 checkbox は当たり判定を 44×44px、チェック本体を 24px とし、hover で背景 `#dcdcdc` を表示する。一覧の checkbox 列は 44px 幅で、タイトルのリンクと重ならない。ツールバーの全選択 checkbox も 44×44px で、一覧の checkbox と同じ中心 x に揃える。行の余白（`a, button, input, label, summary, details` 以外）のクリックで選択をトグルし、ページ遷移しない。 | BDD-TM-043 |
 | SPEC-TM-038 | REQ-TM-029 | Ideas のカード押下で中央の詳細ダイアログを開く。ダイアログはメモの色で表示し、タイトル・本文・色・画像・ピン・アーカイブ・ゴミ箱・削除を編集できる。編集は自動保存し、閉じても破棄しない。 | BDD-TM-044 |
@@ -120,37 +109,26 @@ BDD の ID を受け入れ基準（AC）の ID として扱い、振る舞いを
 | BDD-TM-053 | SPEC-TM-045 | `- 親` の下に `  - 子` を書くとプレビューで入れ子のリストになり、行頭の空白は nbsp にならず保存される。 | 正常 |
 | BDD-TM-052 | SPEC-TM-044 | 同じ画像を 2 つ含むクリップボードを貼っても画像は 1 枚だけ入り、既定は横 300px・縦 180px 以内で表示される。 | 正常 |
 | BDD-TM-051 | SPEC-TM-043 | desc の画像が高さ 320px 以内で表示され、押すと拡大が開いて Esc で閉じる。 | 正常 |
-| BDD-TM-002 | SPEC-TM-002 | Task に既知の project を設定でき、未知の project は拒否される。 | 正常 |
-| BDD-TM-003 | SPEC-TM-003 | 検索で `project:<id>` は指定 project、`project:none` は未設定の Task だけを表示する。 | 正常 |
-| BDD-TM-004 | SPEC-TM-004 | 選択した複数 Task の project を一括で設定し、未設定へ戻せる。 | 正常 |
+| BDD-TM-003 | SPEC-TM-003 | 検索で `is:<status>` と `working:<on/off>` とフリーワードで絞り込める。 | 正常 |
 | BDD-TM-005 | SPEC-TM-005 | ユーザーは Task の title と description を保存できる。 | 正常 |
-| BDD-TM-006 | SPEC-TM-006 | DS は Task を project ごとにグループ化し、未設定を最後に表示する。 | 正常 |
-| BDD-TM-007 | SPEC-TM-007 | status を完了または見送りにしても project は保持される。 | 正常 |
+| BDD-TM-006 | SPEC-TM-006 | DS は単一メモの編集 / プレビュータブを切り替えて表示できる。 | 正常 |
+| BDD-TM-007 | SPEC-TM-007 | status を完了または見送りにしても他属性は保持される。 | 正常 |
 | BDD-TM-010 | SPEC-TM-008 | モック BE プレビューにログインすると、固定初期データを Task list と DS で確認できる。 | 正常 |
 | BDD-TM-015 | SPEC-TM-009 | delete confirmation で削除を確定すると task が Task list から消える。 | 正常 |
 | BDD-TM-016 | SPEC-TM-010 | Task list で status を切り替えると、選択した status の task だけが表示され、再読み込み後も選択状態が維持される。 | 正常 |
 | BDD-TM-017 | SPEC-TM-011 | description のURLを通常クリックすると同じタブで開き、Ctrl/Command クリックでは別タブで開く。保存後もリンク表示が維持される。 | 正常 |
 | BDD-TM-018 | SPEC-TM-012 | description に貼り付けた http/https URL はリンクになり、保存時は `<a>` などのHTMLタグを含まないプレーンテキストになる。 | 正常 |
 | BDD-TM-019 | SPEC-TM-013 | Task list は25件ごとにページを分け、番号と前へ/次へで移動できる。不正指定と範囲超過は矛盾のないページに寄せる。 | 準正常 |
-| BDD-TM-025 | SPEC-TM-019 | DS で task を別の project グループへドラッグ&ドロップすると project が変わり、project 見出しをドラッグ&ドロップすると並び順が変わる。 | 正常 |
-| BDD-TM-026 | SPEC-TM-020 | project グループ内で task をドラッグ&ドロップすると表示順が変わり、再読み込み後も維持される。 | 正常 |
-| BDD-TM-027 | SPEC-TM-021 | DS で task を選択すると、右ペインの title 入力欄にその title が 1 か所だけ表示される。 | 正常 |
-| BDD-TM-028 | SPEC-TM-022 | DS 左ペインで task を追加すると、選択中 status と追加先 project で作成され、その project グループに表示される。 | 正常 |
-| BDD-TM-029 | SPEC-TM-023 | DS 左ペインの project ごとに黒枠が付き、task を追加すると枠が伸びて他の project は縮まない。折りたたむと枠は見出し 1 行に縮む。 | 正常 |
-| BDD-TM-030 | SPEC-TM-024 | DS 左ペインの task を右クリックすると英語の action menu が開き、status ピルで状態を変更でき、`copy title` でタイトルが、`copy id` で task id がクリップボードに入る。 | 正常 |
-| BDD-TM-031 | SPEC-TM-025 | DS で task を追加すると、その project グループの先頭に表示され、リロード後も先頭のままになる。折りたたみ中のグループでは折りたたみが維持され件数だけ増える。 | 正常 |
-| BDD-TM-032 | SPEC-TM-026 | MCP クライアントが tools/call で task の一覧・作成・更新・削除と project の操作を実行でき、version 不一致は CONFLICT のエラー結果になる。 | 正常 |
+| BDD-TM-026 | SPEC-TM-020 | Task の表示順を変更でき、再読み込み後も維持される。 | 正常 |
+| BDD-TM-028 | SPEC-TM-022 | API から status を指定して task を作成できる。 | 正常 |
+| BDD-TM-031 | SPEC-TM-025 | `position: "first"` で作成した task は先頭に挿入され、既存 task の `order` は `+1` する。 | 正常 |
+| BDD-TM-032 | SPEC-TM-026 | MCP クライアントが tools/call で task・ds・ideas の操作を実行でき、version 不一致は CONFLICT のエラー結果になる。 | 正常 |
 | BDD-TM-033 | SPEC-TM-027 | MCP クライアントが動的登録 → 同意 → トークン取得で /mcp を呼べる。連携アプリ画面で失効すると以後の呼び出しが 401 になる。 | 正常 |
-| BDD-TM-032 | SPEC-TM-026 | DS の `description` タブを開くと、task の description が表示される。 | 正常 |
-| BDD-TM-033 | SPEC-TM-027 | DS でタスクを右クリックして delete を選ぶと確認ダイアログが画面中央に表示され、キャンセルでは消えず、削除でタスクが消える。 | 正常 |
-| BDD-TM-034 | SPEC-TM-028 | タスク一覧の project ラベルが表示名（例: `#生活`）で表示され、DS のグループにも `生活` が並ぶ。 | 正常 |
-| BDD-TM-035 | SPEC-TM-029 | `/settings` でプロジェクトを追加・改名・削除でき、削除したプロジェクトのタスクは未分類に残る。 | 正常 |
-| BDD-TM-036 | SPEC-TM-030 | DS の右ペインで title と description を編集して保存すると、その内容がタスクに反映され、左ペインのカードも更新される。 | 正常 |
 | BDD-TM-037 | SPEC-TM-031 | Ideas 画面の入力欄が「メモを取る...」から開き、検索・選択・入力欄の文言が合意どおりである。 | 正常 |
 | BDD-TM-038 | SPEC-TM-032 | Tasks・New task・DS・ログインのいずれでもモノクロームの色・2px 黒縁・1 枠のタスク一覧・黒縁のドロップダウンが適用され、フォントスタックに Atkinson Hyperlegible と Noto Sans JP が含まれる。 | 正常 |
-| BDD-TM-039 | SPEC-TM-033 | `/tasks` から新規作成した task が、DS の同じ project グループの先頭に表示される。 | 正常 |
+| BDD-TM-039 | SPEC-TM-033 | `/tasks` から新規作成した task が一覧の先頭に表示される。 | 正常 |
 | BDD-TM-040 | SPEC-TM-034 | Tasks 画面の検索行が 入力欄 → `Filter` → 🔍 の順で並び、ツールバーには `Filter` が無い。`working:on` を選ぶと `Filter` が反転表示になる。 | 正常 |
-| BDD-TM-041 | SPEC-TM-035 | DS で title と description の編集を止めると 600ms 後に自動保存され、再読み込み後も反映されている。`Ctrl + S` と `保存` ボタンでも保存でき、案内文言が表示される。 | 正常 |
+| BDD-TM-041 | SPEC-TM-035 | DS でメモの編集を止めると 600ms 後に自動保存され、再読み込み後も反映されている。`Ctrl + S` と `保存` ボタンでも保存でき、案内文言が表示される。 | 正常 |
 | BDD-TM-042 | SPEC-TM-036 | Tasks 一覧で 2 行目をチェックして 5 行目を Shift + クリックすると 4 件が選択され、`4 of M selected` と `is-selected` 4 行になる。上向きでも同じ範囲になり、選択済みの行への Shift + クリックで範囲を解除できる。 | 正常 |
 | BDD-TM-043 | SPEC-TM-037 | Tasks 一覧で行の checkbox の当たり判定が 44×44px・本体が 24px で、全選択の checkbox と同じ中心に並ぶ。行の右余白をクリックすると選択がトグルされ、遷移しない。 | 正常 |
 | BDD-TM-044 | SPEC-TM-038 | メモのカードを押すと詳細ダイアログが開き、編集した内容が保存されて再読み込み後も反映される。 | 正常 |

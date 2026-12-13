@@ -1,13 +1,10 @@
 import type { FC } from "hono/jsx";
 import { TASK_STATUSES } from "../task";
 import type { TaskStatus } from "../task";
-import type { Project } from "../project";
-import { ProjectOptions } from "./ProjectOptions";
 import { STATUS_DESCRIPTIONS, STATUS_DOT_CLASSES } from "./task-option-data";
 
 export type NewTaskState = {
   status: TaskStatus;
-  project: string | null;
 };
 
 const NewTaskStatusChoice: FC<{ status: TaskStatus; selected: TaskStatus }> = ({ status, selected }) => (
@@ -22,10 +19,7 @@ const NewTaskStatusChoice: FC<{ status: TaskStatus; selected: TaskStatus }> = ({
   </label>
 );
 
-export const NewTaskMeta: FC<{ state: NewTaskState; projects: readonly Project[] }> = ({
-  state,
-  projects,
-}) => {
+export const NewTaskMeta: FC<{ state: NewTaskState }> = ({ state }) => {
   return (
     <aside id="new-task-meta" class="side-panel side-panel--popover-open">
       <details data-popover-close="status">
@@ -39,16 +33,6 @@ export const NewTaskMeta: FC<{ state: NewTaskState; projects: readonly Project[]
           <PopoverCancelButton />
         </section>
       </details>
-      <div class="meta-row meta-row--spaced">
-        <h2>Project</h2>
-      </div>
-      <select
-        class={state.project === null ? "project-select project-select--none" : "project-select"}
-        name="project"
-        aria-label="Project"
-      >
-        <ProjectOptions projects={projects} selected={state.project} />
-      </select>
     </aside>
   );
 };

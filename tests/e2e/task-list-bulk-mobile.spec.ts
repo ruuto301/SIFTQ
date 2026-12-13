@@ -22,7 +22,7 @@ test("keeps the mobile bulk-action buttons uniform at every width (Issue #810)",
     await expectNoHorizontalOverflow(page);
 
     const buttons = page.locator(".task-bulk-actions .button");
-    await expect(buttons).toHaveCount(3);
+    await expect(buttons).toHaveCount(2);
     const metrics = await buttons.evaluateAll((nodes) =>
       nodes.map((node) => {
         const box = node.getBoundingClientRect();
@@ -55,9 +55,9 @@ test("aligns the bulk menus with their buttons and keeps them on screen (Issue #
     await page.goto("/tasks");
     await expect(page.getByRole("heading", { name: "Tasks" })).toBeVisible();
 
-    // The first menu is "Mark as", the second is "Project".
     const menus = page.locator("details.task-bulk-menu");
-    for (let index = 0; index < 2; index += 1) {
+    const count = await menus.count();
+    for (let index = 0; index < count; index += 1) {
       const details = menus.nth(index);
       const summary = details.locator("summary");
       const items = details.locator(".task-bulk-menu-items");

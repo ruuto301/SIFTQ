@@ -1,6 +1,6 @@
 import type { Hono } from "hono";
+import { isDsMemoContentValid } from "../ds-memo";
 import { renderMarkdown } from "../markdown";
-import { isTaskDescriptionValid } from "../task";
 import { problem, readJsonRecord } from "./api-helpers";
 import type { AppEnv } from "../app-env";
 
@@ -48,7 +48,7 @@ export function registerMarkdownApiRoutes(app: Hono<AppEnv>) {
     if (body === null) return problem(c, 400, "INVALID_INPUT");
     const text = body["text"];
     if (typeof text !== "string") return problem(c, 400, "INVALID_INPUT");
-    if (!isTaskDescriptionValid(text)) return problem(c, 400, "INVALID_DESCRIPTION");
+    if (!isDsMemoContentValid(text)) return problem(c, 400, "INVALID_DESCRIPTION");
     return c.json({ html: renderPreview(text) }, 200);
   });
 }

@@ -1,8 +1,6 @@
 import { TASK_STATUSES } from "../task";
 import type { Task, TaskStatus } from "../task";
 
-const SEED_PROJECTS: readonly (string | null)[] = ["Yoriwake", "affiliate", "customer_portal", "life", null];
-
 const SEED_TASKS: readonly Task[] = [
   {
     id: "preview-task",
@@ -11,7 +9,6 @@ const SEED_TASKS: readonly Task[] = [
     description: "タスクの内容を確認しやすいカード表現を検討する。",
     status: "do",
     working: true,
-    project: "Yoriwake",
     order: 0,
     version: 1,
     created_at: "2026-08-29T00:00:00.000Z",
@@ -24,7 +21,6 @@ const SEED_TASKS: readonly Task[] = [
     description: "",
     status: "do",
     working: false,
-    project: "affiliate",
     order: 0,
     version: 1,
     created_at: "2026-08-29T00:00:00.000Z",
@@ -37,7 +33,6 @@ const SEED_TASKS: readonly Task[] = [
     description: "",
     status: "done",
     working: true,
-    project: "customer_portal",
     order: 0,
     version: 1,
     created_at: "2026-08-29T00:00:00.000Z",
@@ -50,7 +45,6 @@ const SEED_TASKS: readonly Task[] = [
     description: "",
     status: "skip",
     working: false,
-    project: null,
     order: 0,
     version: 1,
     created_at: "2026-08-29T00:00:00.000Z",
@@ -62,10 +56,6 @@ const BULK_STATUSES: readonly TaskStatus[] = TASK_STATUSES;
 const BULK_PER_STATUS = 60;
 const BULK_BASE_TIME = Date.UTC(2026, 6, 1, 0, 0, 0);
 
-function bulkProject(index: number): string | null {
-  return SEED_PROJECTS[index % SEED_PROJECTS.length] ?? null;
-}
-
 function bulkTasks(status: TaskStatus): Task[] {
   return Array.from({ length: BULK_PER_STATUS }, (_, index) => {
     const timestamp = new Date(BULK_BASE_TIME + index * 60_000).toISOString();
@@ -76,7 +66,6 @@ function bulkTasks(status: TaskStatus): Task[] {
       description: "",
       status,
       working: status === "do" && index % 2 === 0,
-      project: bulkProject(index),
       order: index,
       version: 1,
       created_at: timestamp,

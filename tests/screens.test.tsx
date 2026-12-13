@@ -40,10 +40,9 @@ describe("screen registry", () => {
       "/tasks": "html_tasks_page",
       "/tasks/new": "html_new_task_page",
       "/tasks/:id": "html_task_page",
-      "/settings": "html_settings_page",
     });
     expect(pageEntities()).toEqual({
-      "/ds": "tasks",
+      "/ds": "ds_memos",
       "/ideas": "ideas",
       "/tasks": "tasks",
       "/tasks/:id": "tasks",

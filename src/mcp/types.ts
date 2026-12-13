@@ -1,6 +1,6 @@
 import type { Env } from "../app-env";
 import type { TaskRepository } from "../repository/task-repository";
-import type { ProjectRepository } from "../repository/project-repository";
+import type { DsMemoRepository } from "../repository/ds-memo-repository";
 
 export type McpScope = "read" | "write";
 
@@ -8,7 +8,7 @@ export type McpScope = "read" | "write";
 export type ToolContext = {
   env: Env;
   tasks: TaskRepository;
-  projects: ProjectRepository;
+  dsMemos: DsMemoRepository;
 };
 
 export type ToolText = { type: "text"; text: string };

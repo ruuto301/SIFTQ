@@ -3,13 +3,11 @@ import {
   TASK_TITLE_MAX_CODE_POINTS,
   TASK_DESCRIPTION_MAX_CODE_POINTS,
   applyTaskPatch,
-  changeTaskProject,
   changeTaskStatus,
   changeTaskWorking,
   createTask,
   descriptionCodePointLength,
   is_working,
-  isTaskProject,
   isTaskOrderValid,
   isTaskStatus,
   isTaskTitleValid,
@@ -22,7 +20,6 @@ import {
 import {
   TASK_LIST_PAGE_SIZE,
   filterTasks,
-  groupTasksByProject,
   is_do,
   is_done,
   is_skip,
@@ -32,7 +29,6 @@ import {
   parsePageParam,
   replaceQueryToken,
   sortTasksByOrder,
-  taskProjectFilter,
   taskTextFilter,
   taskWorkingFilter,
   withQueryToken,
@@ -72,16 +68,6 @@ describe("task enums", () => {
     expect(isTaskStatus("unknown")).toBe(false);
   });
 
-  it("INV-TM-002: accepts a project id or the unassigned value", () => {
-    expect(isTaskProject(null)).toBe(true);
-    expect(isTaskProject("Yoriwake")).toBe(true);
-    expect(isTaskProject("customer_portal")).toBe(true);
-    expect(isTaskProject("Yoriwake!")).toBe(false);
-    expect(isTaskProject("")).toBe(false);
-    expect(isTaskProject("a".repeat(65))).toBe(false);
-    expect(isTaskProject(1)).toBe(false);
-  });
-
   it("accepts only positive safe integer orders", () => {
     expect(isTaskOrderValid(1)).toBe(true);
     expect(isTaskOrderValid(0)).toBe(false);
@@ -109,49 +95,23 @@ describe("task filters", () => {
     expect(is_working(taskFixture({ status: "done", working: true }))).toBe(true);
     expect(is_working(taskFixture({ status: "do", working: false }))).toBe(false);
   });
-
-  it("filters by project, including unassigned tasks", () => {
-    const tasks = [
-      taskFixture({ id: "yoriwake", project: "Yoriwake" }),
-      taskFixture({ id: "dsh", project: "dsh" }),
-      taskFixture({ id: "none", project: null }),
-    ];
-
-    expect(filterTasks(tasks, [taskProjectFilter("Yoriwake")]).map((task) => task.id)).toEqual(["yoriwake"]);
-    expect(filterTasks(tasks, [taskProjectFilter(null)]).map((task) => task.id)).toEqual(["none"]);
-  });
 });
 
 describe("BDD-TM-003: task list query", () => {
-  it("parses status, working, project and free text filters", () => {
+  it("parses status, working and free text filters", () => {
     expect(parseTaskListQuery("is:do")).toEqual({
       status: "do",
       working: undefined,
-      project: undefined,
       text: [],
     });
     expect(parseTaskListQuery("working:off")).toEqual({
       status: undefined,
       working: "off",
-      project: undefined,
       text: [],
     });
     expect(parseTaskListQuery("is:done working:on")).toEqual({
       status: "done",
       working: "on",
-      project: undefined,
-      text: [],
-    });
-    expect(parseTaskListQuery("is:do project:Yoriwake")).toEqual({
-      status: "do",
-      working: undefined,
-      project: "Yoriwake",
-      text: [],
-    });
-    expect(parseTaskListQuery("is:do project:none")).toEqual({
-      status: "do",
-      working: undefined,
-      project: null,
       text: [],
     });
   });
@@ -160,17 +120,13 @@ describe("BDD-TM-003: task list query", () => {
     expect(parseTaskListQuery("見積もり is:do")).toEqual({
       status: "do",
       working: undefined,
-      project: undefined,
       text: ["見積もり"],
     });
     expect(parseTaskListQuery("label:working")).toEqual({
       status: undefined,
       working: undefined,
-      project: undefined,
       text: ["label:working"],
     });
-    expect(parseTaskListQuery("is:do project:Unknown!")).toBeNull();
-    expect(parseTaskListQuery("is:do project:a project:b")).toBeNull();
     expect(parseTaskListQuery("is:do working:on working:off")).toBeNull();
     expect(parseTaskListQuery("is:do working:maybe")).toBeNull();
     expect(parseTaskListQuery("is:issue state:closed")).toBeNull();
@@ -192,39 +148,15 @@ describe("BDD-TM-003: task list filters", () => {
   });
 
   it("replaces one filter token without touching the others", () => {
-    expect(withQueryToken("is:do project:Yoriwake working:on", "project:", "project:dsh")).toBe(
-      "is:do working:on project:dsh",
-    );
-    expect(withQueryToken("is:do project:Yoriwake", "project:", null)).toBe("is:do");
     expect(withQueryToken("is:do", "working:", "working:on")).toBe("is:do working:on");
     expect(withQueryToken("is:do working:on", "working:", null)).toBe("is:do");
   });
 
   it("replaces a token in place with replaceQueryToken", () => {
-    expect(replaceQueryToken("is:do project:Yoriwake working:on 見積もり", "is:", "is:done")).toBe(
-      "is:done project:Yoriwake working:on 見積もり",
+    expect(replaceQueryToken("is:do working:on 見積もり", "is:", "is:done")).toBe(
+      "is:done working:on 見積もり",
     );
-    expect(replaceQueryToken("project:Yoriwake", "is:", "is:skip")).toBe("project:Yoriwake is:skip");
-  });
-});
-
-describe("BDD-TM-006: DS project grouping", () => {
-  it("orders groups by sort_order with unassigned tasks last", () => {
-    const projects = [
-      { id: "b", name: "b", path: null, sort_order: 2, archived: false },
-      { id: "a", name: "a", path: null, sort_order: 1, archived: false },
-    ];
-    const tasks = [
-      taskFixture({ id: "none", project: null }),
-      taskFixture({ id: "b-1", project: "b" }),
-      taskFixture({ id: "a-1", project: "a" }),
-      taskFixture({ id: "ghost", project: "missing" }),
-    ];
-
-    const groups = groupTasksByProject(tasks, projects);
-
-    expect(groups.map((group) => group.project?.id ?? null)).toEqual(["a", "b", null]);
-    expect(groups[2]?.tasks.map((task) => task.id)).toEqual(["none", "ghost"]);
+    expect(replaceQueryToken("working:on", "is:", "is:skip")).toBe("working:on is:skip");
   });
 });
 
@@ -285,7 +217,6 @@ describe("task domain", () => {
     expect(created.ok).toBe(true);
     if (!created.ok) return;
     expect(created.value.status).toBe("do");
-    expect(created.value.project).toBeNull();
     expect(created.value.order).toBe(1);
     expect(created.value.version).toBe(1);
     expect(created.value.id).toBe("task-1");
@@ -305,59 +236,17 @@ describe("task domain", () => {
       expect(invalid.error.code).toBe("INVALID_TITLE");
     }
   });
-
-  it("creates a task with the given project", () => {
-    const created = createTask({
-      id: "task-1",
-      owner_id: "owner-1",
-      title: "Buy milk",
-      description: "",
-      project: "Yoriwake",
-      created_at: "2026-01-01T00:00:00.000Z",
-      updated_at: "2026-01-01T00:00:00.000Z",
-    });
-
-    expect(created.ok).toBe(true);
-    if (!created.ok) return;
-    expect(created.value.project).toBe("Yoriwake");
-  });
 });
 
-describe("task status and project", () => {
-  it("INV-TM-002: keeps project when status changes", () => {
-    const task = taskFixture({ id: "task-1", project: "Yoriwake" });
-
-    const done = changeTaskStatus(task, "done");
-    expect(done.ok).toBe(true);
-    if (!done.ok) return;
-    expect(done.value.project).toBe("Yoriwake");
-    expect(done.value.status).toBe("done");
-  });
-
-  it("changes project without changing status", () => {
-    const task = taskFixture({ id: "task-1", status: "do" });
-
-    const changed = changeTaskProject(task, "dsh");
-    expect(changed.ok).toBe(true);
-    if (!changed.ok) return;
-    expect(changed.value.project).toBe("dsh");
-    expect(changed.value.status).toBe("do");
-
-    const cleared = changeTaskProject(task, null);
-    expect(cleared.ok).toBe(true);
-    if (!cleared.ok) return;
-    expect(cleared.value.project).toBeNull();
-  });
-
-  it("INV-TM-003: toggles working without changing status or project", () => {
-    const task = taskFixture({ id: "task-1", status: "do", project: "dsh", working: false });
+describe("task working", () => {
+  it("INV-TM-003: toggles working without changing status", () => {
+    const task = taskFixture({ id: "task-1", status: "do", working: false });
 
     const started = changeTaskWorking(task, true);
     expect(started.ok).toBe(true);
     if (!started.ok) return;
     expect(started.value.working).toBe(true);
     expect(started.value.status).toBe("do");
-    expect(started.value.project).toBe("dsh");
   });
 });
 
@@ -394,14 +283,10 @@ describe("task patch", () => {
     });
   });
 
-  it("rejects invalid enum, project and working values", () => {
+  it("rejects invalid enum and working values", () => {
     expect(parseTaskPatch({ status: "unknown" })).toEqual({
       ok: false,
       error: { code: "INVALID_STATUS" },
-    });
-    expect(parseTaskPatch({ project: "Yoriwake!" })).toEqual({
-      ok: false,
-      error: { code: "INVALID_PROJECT" },
     });
     expect(parseTaskPatch({ working: "yes" })).toEqual({
       ok: false,
@@ -414,18 +299,14 @@ describe("task patch", () => {
   });
 
   it("applies a patch without touching other fields", () => {
-    const task = taskFixture({ id: "task-1", title: "before", status: "do", project: null });
+    const task = taskFixture({ id: "task-1", title: "before", status: "do" });
 
-    expect(applyTaskPatch(task, { status: "done", project: "dsh" })).toMatchObject({
+    expect(applyTaskPatch(task, { status: "done", working: true })).toMatchObject({
       id: "task-1",
       title: "before",
       status: "done",
-      project: "dsh",
+      working: true,
     });
-  });
-
-  it("clears the project with an explicit null", () => {
-    expect(parseTaskPatch({ project: null })).toEqual({ ok: true, value: { project: null } });
   });
 });
 

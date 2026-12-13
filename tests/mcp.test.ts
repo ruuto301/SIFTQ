@@ -3,8 +3,7 @@ import app from "../src/index";
 import { MCP_TOOLS, findTool } from "../src/mcp";
 import type { ToolContext, ToolResult } from "../src/mcp/types";
 import { createMemoryTaskRepository } from "../src/preview/MemoryTaskRepository";
-import { createMemoryProjectRepository } from "../src/preview/MemoryProjectRepository";
-import { PREVIEW_PROJECTS } from "../src/preview/projects";
+import { createMemoryDsMemoRepository } from "../src/preview/MemoryDsMemoRepository";
 import { createMemoryOAuthRepository } from "../src/preview/MemoryOAuthRepository";
 import { taskFixture } from "./helpers/task-fixture";
 import type { Env } from "../src/app-env";
@@ -16,7 +15,7 @@ function context(): ToolContext {
       taskFixture({ id: "a", title: "alpha", order: 1 }),
       taskFixture({ id: "b", title: "beta", order: 2, status: "done" }),
     ]),
-    projects: createMemoryProjectRepository(PREVIEW_PROJECTS),
+    dsMemos: createMemoryDsMemoRepository(),
   };
 }
 
@@ -45,7 +44,7 @@ function code(result: ToolResult): string {
 }
 
 describe("MCP tool registry", () => {
-  it("exposes every operation for tasks and projects", () => {
+  it("exposes every operation for tasks and ds", () => {
     const names = MCP_TOOLS.map((tool) => tool.name);
     for (const name of [
       "list_tasks",
@@ -56,12 +55,9 @@ describe("MCP tool registry", () => {
       "delete_task",
       "reorder_tasks",
       "bulk_update_task_status",
-      "bulk_update_task_project",
       "bulk_delete_tasks",
-      "list_projects",
-      "create_project",
-      "update_project",
-      "reorder_projects",
+      "get_ds",
+      "update_ds",
     ]) {
       expect(names, name).toContain(name);
     }
@@ -71,10 +67,11 @@ describe("MCP tool registry", () => {
     const scopeOf = (name: string) => MCP_TOOLS.find((tool) => tool.name === name)?.scope;
     expect(scopeOf("list_tasks")).toBe("read");
     expect(scopeOf("task_summary")).toBe("read");
-    expect(scopeOf("list_projects")).toBe("read");
+    expect(scopeOf("get_ds")).toBe("read");
     expect(scopeOf("create_task")).toBe("write");
     expect(scopeOf("delete_task")).toBe("write");
     expect(scopeOf("bulk_delete_tasks")).toBe("write");
+    expect(scopeOf("update_ds")).toBe("write");
   });
 
   it("gives every tool a JSON Schema input", () => {
@@ -149,23 +146,7 @@ describe("MCP task mutation tools", () => {
       await call(ctx, "bulk_update_task_status", { tasks: [{ id: "a", version: 1 }], status: "skip" }),
     );
     expect(statuses).toMatchObject([{ id: "a", status: "skip" }]);
-    const moved = await payload(
-      await call(ctx, "bulk_update_task_project", { tasks: [{ id: "b", version: 1 }], project: "Yoriwake" }),
-    );
-    expect(moved).toMatchObject([{ id: "b", project: "Yoriwake" }]);
     expect(code(await call(ctx, "bulk_delete_tasks", { tasks: [] }))).toBe("INVALID_INPUT");
-  });
-
-});
-
-describe("MCP project tools", () => {
-  it("creates and updates a project", async () => {
-    const ctx = context();
-    const created = await payload(await call(ctx, "create_project", { id: "new_project", name: "New Project" }));
-    expect(created).toMatchObject({ id: "new_project", name: "New Project" });
-    const updated = await payload(await call(ctx, "update_project", { id: "new_project", name: "Renamed" }));
-    expect(updated).toMatchObject({ id: "new_project", name: "Renamed" });
-    expect(code(await call(ctx, "create_project", { id: "bad id!", name: "x" }))).toBe("INVALID_PROJECT_ID");
   });
 
 });

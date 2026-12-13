@@ -1,21 +1,10 @@
-import { changeTaskProjects, changeTaskStatuses, err, ok } from "../task";
+import { changeTaskStatuses, err, ok } from "../task";
 import type { Result, Task, TaskStatus, TaskVersionInput } from "../task";
 import { validateBulkTasks } from "../repository/repository-validation";
 import type { RepositoryError, TaskOrderInput, TaskRepository } from "../repository/task-repository";
 
 function byMostRecentlyUpdated(left: Task, right: Task): number {
   return right.updated_at.localeCompare(left.updated_at) || left.id.localeCompare(right.id);
-}
-
-/** Moves every task of a project to 未分類 and returns how many moved. */
-function clearProjectOf(tasks: Map<string, Task>, projectId: string): number {
-  let moved = 0;
-  for (const [id, task] of tasks) {
-    if (task.project !== projectId) continue;
-    tasks.set(id, { ...task, project: null });
-    moved += 1;
-  }
-  return moved;
 }
 
 function findTask(
@@ -72,15 +61,6 @@ export function createMemoryTaskRepository(initialTasks: readonly Task[] = []): 
     );
   }
 
-  async function bulkUpdateProject(
-    inputs: readonly TaskVersionInput[],
-    project: string | null,
-  ): Promise<Result<Task[], RepositoryError>> {
-    return applyBulk(tasks, validateBulkTasks(inputs, (id) => tasks.get(id)), (current) =>
-      changeTaskProjects(current, project),
-    );
-  }
-
   async function bulkRemove(inputs: readonly TaskVersionInput[]): Promise<Result<null, RepositoryError>> {
     const current = validateBulkTasks(inputs, (id) => tasks.get(id));
     if (current.ok) {
@@ -98,11 +78,7 @@ export function createMemoryTaskRepository(initialTasks: readonly Task[] = []): 
     return moveTasks(tasks, inputs);
   }
 
-  async function clearProject(projectId: string): Promise<Result<number, RepositoryError>> {
-    return ok(clearProjectOf(tasks, projectId));
-  }
-
-  return { list, find, insert, update, remove, move, bulkUpdateStatus, bulkUpdateProject, bulkRemove, clearProject };
+  return { list, find, insert, update, remove, move, bulkUpdateStatus, bulkRemove };
 }
 
 function moveTasks(

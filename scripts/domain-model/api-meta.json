@@ -1,4 +1,32 @@
 {
+  "ds_list": {
+    "errors": [
+      {
+        "status": 500,
+        "code": "DATABASE_ERROR"
+      }
+    ]
+  },
+  "ds_update": {
+    "errors": [
+      {
+        "status": 400,
+        "code": "INVALID_CONTENT"
+      },
+      {
+        "status": 400,
+        "code": "INVALID_VERSION"
+      },
+      {
+        "status": 409,
+        "code": "CONFLICT"
+      },
+      {
+        "status": 500,
+        "code": "DATABASE_ERROR"
+      }
+    ]
+  },
   "tasks_list": {
     "errors": [
       {
@@ -24,10 +52,6 @@
         "code": "INVALID_TITLE"
       },
       {
-        "status": 400,
-        "code": "INVALID_PROJECT"
-      },
-      {
         "status": 500
       }
     ]
@@ -45,10 +69,6 @@
       {
         "status": 400,
         "code": "INVALID_STATUS"
-      },
-      {
-        "status": 400,
-        "code": "INVALID_PROJECT"
       },
       {
         "status": 400,
@@ -120,26 +140,6 @@
       }
     ]
   },
-  "tasks_bulk_project": {
-    "errors": [
-      {
-        "status": 400,
-        "code": "INVALID_BULK_INPUT"
-      },
-      {
-        "status": 400,
-        "code": "INVALID_PROJECT"
-      },
-      {
-        "status": 404,
-        "code": "NOT_FOUND"
-      },
-      {
-        "status": 409,
-        "code": "CONFLICT"
-      }
-    ]
-  },
   "tasks_bulk_delete": {
     "errors": [
       {
@@ -153,73 +153,6 @@
       {
         "status": 409,
         "code": "CONFLICT"
-      }
-    ]
-  },
-  "projects_list": {
-    "errors": [
-      {
-        "status": 500
-      }
-    ]
-  },
-  "projects_create": {
-    "errors": [
-      {
-        "status": 400,
-        "code": "INVALID_INPUT"
-      },
-      {
-        "status": 409,
-        "code": "CONFLICT"
-      },
-      {
-        "status": 500
-      }
-    ]
-  },
-  "projects_patch": {
-    "errors": [
-      {
-        "status": 400,
-        "code": "INVALID_INPUT"
-      },
-      {
-        "status": 404,
-        "code": "NOT_FOUND"
-      },
-      {
-        "status": 500
-      }
-    ]
-  },
-  "projects_delete": {
-    "errors": [
-      {
-        "status": 404,
-        "code": "NOT_FOUND"
-      },
-      {
-        "status": 500
-      }
-    ]
-  },
-  "projects_reorder": {
-    "errors": [
-      {
-        "status": 400,
-        "code": "INVALID_INPUT"
-      },
-      {
-        "status": 400,
-        "code": "INVALID_ORDER"
-      },
-      {
-        "status": 400,
-        "code": "INVALID_PROJECT"
-      },
-      {
-        "status": 500
       }
     ]
   },
@@ -286,19 +219,6 @@
     ]
   },
   "html_tasks_status": {
-    "errors": [
-      {
-        "status": 400
-      },
-      {
-        "status": 404
-      },
-      {
-        "status": 409
-      }
-    ]
-  },
-  "html_tasks_project": {
     "errors": [
       {
         "status": 400
