@@ -102,6 +102,8 @@ export const DS_CSS = `
   flex: 1;
   min-width: 0;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
   overflow-y: auto;
   background: #fafafa;
 }
@@ -109,6 +111,13 @@ export const DS_CSS = `
 .ds-memo__pane-inner {
   padding: 36px 40px 96px;
   min-height: 100%;
+}
+
+.ds-memo__pane--edit .ds-memo__pane-inner {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
 }
 
 .ds[data-ds-mode="edit"] .ds-memo__pane--preview,
@@ -128,6 +137,7 @@ export const DS_CSS = `
   align-items: center;
   justify-content: space-between;
   padding: 8px 0;
+  user-select: none;
 }
 
 .ds-gutter__group {
@@ -162,7 +172,8 @@ export const DS_CSS = `
 
 /* CodeMirror 6 editor surface & BDD-TM-038 monochrome high-contrast syntax. */
 .ds-memo__pane--edit .cm-editor {
-  height: auto;
+  flex: 1;
+  min-height: 100%;
   font-family: "Atkinson Hyperlegible", "Noto Sans JP", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 15.5px;
   line-height: 1.75;
@@ -175,12 +186,15 @@ export const DS_CSS = `
 }
 
 .ds-memo__pane--edit .cm-scroller {
+  flex: 1;
+  min-height: 100%;
   font-family: inherit;
   overflow: visible;
 }
 
 .ds-memo__pane--edit .cm-content {
-  padding: 0;
+  padding: 36px 40px 96px;
+  min-height: 100%;
   caret-color: #111111;
 }
 
@@ -329,6 +343,14 @@ export const DS_CSS = `
   }
 
   .ds-memo__pane-inner {
+    padding: 20px 16px 72px;
+  }
+
+  .ds-memo__pane--edit .ds-memo__pane-inner {
+    padding: 0;
+  }
+
+  .ds-memo__pane--edit .cm-content {
     padding: 20px 16px 72px;
   }
 

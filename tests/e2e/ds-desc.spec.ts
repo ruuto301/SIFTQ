@@ -183,3 +183,54 @@ test("aligns task list checkboxes inline to the left of text on DS", async ({ pa
   if (!first || !nested) throw new Error("Expected 3 task list items");
   expect(nested.checkbox.left).toBeGreaterThan(first.checkbox.left);
 });
+
+test("allows drag-selecting text from right padding near center gutter and bottom padding", async ({ page }) => {
+  await openMemo(page);
+
+  await cmContent(page).fill("Alpha line\nBeta line\nGamma line");
+  await expect(page.locator("#ds-editor-mount .cm-line")).toHaveCount(3);
+  const editPane = page.locator("#ds-description-panel-edit");
+  const gutter = page.locator(".ds-gutter");
+  const firstLine = page.locator("#ds-editor-mount .cm-line").first();
+  const lastLine = page.locator("#ds-editor-mount .cm-line").last();
+
+  const editBox = await editPane.boundingBox();
+  const gutterBox = await gutter.boundingBox();
+  const firstBox = await firstLine.boundingBox();
+  const lastBox = await lastLine.boundingBox();
+  if (!editBox || !gutterBox || !firstBox || !lastBox) {
+    throw new Error("Expected bounding boxes for edit pane, gutter, and lines");
+  }
+
+  expect(await gutter.evaluate((el) => getComputedStyle(el).userSelect)).toBe("none");
+
+  // 1. Drag from right padding near center gutter to start of first line
+  const rightPaddingX = gutterBox.x - 10;
+  const lastLineY = lastBox.y + lastBox.height / 2;
+  const firstLineStartX = firstBox.x + 2;
+  const firstLineY = firstBox.y + firstBox.height / 2;
+
+  await page.mouse.move(rightPaddingX, lastLineY);
+  await page.mouse.down();
+  await page.mouse.move(firstLineStartX, firstLineY, { steps: 10 });
+  await page.mouse.up();
+
+  const selectionFromRightPadding = await page.evaluate(() => window.getSelection()?.toString() ?? "");
+  expect(selectionFromRightPadding).toContain("Alpha line");
+  expect(selectionFromRightPadding).toContain("Gamma line");
+
+  await page.evaluate(() => window.getSelection()?.removeAllRanges());
+
+  // 2. Drag from bottom padding below text to start of first line
+  const bottomPaddingY = editBox.y + editBox.height - 40;
+  expect(bottomPaddingY).toBeGreaterThan(lastBox.y + lastBox.height + 20);
+
+  await page.mouse.move(rightPaddingX, bottomPaddingY);
+  await page.mouse.down();
+  await page.mouse.move(firstLineStartX, firstLineY, { steps: 10 });
+  await page.mouse.up();
+
+  const selectionFromBottomPadding = await page.evaluate(() => window.getSelection()?.toString() ?? "");
+  expect(selectionFromBottomPadding).toContain("Alpha line");
+  expect(selectionFromBottomPadding).toContain("Gamma line");
+});
