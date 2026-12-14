@@ -168,11 +168,11 @@ test("pasting an image into the DS description saves and renders it (BDD-TM-049)
 
   try {
     await page.goto("/ds");
-    const editor = page.locator("#ds-description-editor");
+    const editor = page.locator("#ds-editor-mount .cm-content");
     await expect(editor).toBeVisible();
 
-    await pasteImage(page, "#ds-description-editor", PIXEL_PNG);
-    await expect(editor).toHaveValue(/^!\[image\]\(\/api\/images\/[0-9A-Za-z_-]+\)$/);
+    await pasteImage(page, "#ds-editor-mount .cm-content", PIXEL_PNG);
+    await expect(page.locator("#ds-description-editor")).toHaveValue(/^!\[image\]\(\/api\/images\/[0-9A-Za-z_-]+\)$/);
     await expect(page.locator("[data-description-preview] img")).toHaveCount(1);
 
     // The description autosaves after the input stops.
@@ -193,7 +193,7 @@ test("caps the description image and opens it in a lightbox (BDD-TM-051)", async
 
   try {
     await page.goto("/ds");
-    await pasteImage(page, "#ds-description-editor", PIXEL_PNG);
+    await pasteImage(page, "#ds-editor-mount .cm-content", PIXEL_PNG);
 
     const previewImage = page.locator("[data-description-preview] img");
     await expect(previewImage).toHaveCount(1);
@@ -217,11 +217,11 @@ test("keeps one image when the clipboard holds the same image twice (BDD-TM-052)
 
   try {
     await page.goto("/ds");
-    const editor = page.locator("#ds-description-editor");
+    const editor = page.locator("#ds-editor-mount .cm-content");
     await expect(editor).toBeVisible();
 
     await editor.evaluate(dispatchDuplicatePaste, PIXEL_PNG);
-    await expect(editor).toHaveValue(/^!\[image\]\(\/api\/images\/[0-9A-Za-z_-]+\)$/);
+    await expect(page.locator("#ds-description-editor")).toHaveValue(/^!\[image\]\(\/api\/images\/[0-9A-Za-z_-]+\)$/);
     await expect(page.locator("[data-description-preview] img")).toHaveCount(1);
 
     const image = page.locator("[data-description-preview] img").first();

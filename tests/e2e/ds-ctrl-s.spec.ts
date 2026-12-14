@@ -1,11 +1,15 @@
 import { expect, test } from "./fixtures";
 import { waitForPageSettle } from "./task-helpers";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
+
+function cmContent(page: Page): Locator {
+  return page.locator("#ds-editor-mount .cm-content");
+}
 
 async function openMemoEditor(page: Page) {
   await page.goto("/ds");
   await waitForPageSettle(page);
-  await expect(page.locator("#ds-description-editor")).toBeVisible();
+  await expect(cmContent(page)).toBeVisible();
 }
 
 test("saves the memo with Ctrl + S and blocks the browser default (BDD-TM-041)", async ({ page }) => {
@@ -17,12 +21,13 @@ test("saves the memo with Ctrl + S and blocks the browser default (BDD-TM-041)",
   });
 
   const updated = `ctrl s memo ${Date.now()}`;
-  await page.locator("#ds-description-editor").fill(updated);
+  const editor = cmContent(page);
+  await editor.fill(updated);
   await expect(page.locator("#ds-memo-status")).toHaveText("未保存の変更");
 
-  const prevented = await page.locator("#ds-description-editor").evaluate((editor) => {
+  const prevented = await editor.evaluate((el) => {
     const event = new KeyboardEvent("keydown", { key: "s", ctrlKey: true, bubbles: true, cancelable: true });
-    editor.dispatchEvent(event);
+    el.dispatchEvent(event);
     return event.defaultPrevented;
   });
   expect(prevented).toBe(true);
@@ -31,44 +36,43 @@ test("saves the memo with Ctrl + S and blocks the browser default (BDD-TM-041)",
 
   await page.reload();
   await waitForPageSettle(page);
-  await expect(page.locator("#ds-description-editor")).toHaveValue(updated);
+  await expect(cmContent(page)).toHaveText(updated);
 });
 
 test("autosaves the memo 600ms after typing stops", async ({ page }) => {
   await openMemoEditor(page);
 
   const updated = `memo autosave ${Date.now()}`;
-  await page.locator("#ds-description-editor").fill(updated);
+  await cmContent(page).fill(updated);
   await expect(page.locator("#ds-memo-status")).toHaveText("未保存の変更");
   await expect(page.locator("#ds-memo-status")).toHaveText("保存しました", { timeout: 3000 });
 
   await page.reload();
   await waitForPageSettle(page);
-  await expect(page.locator("#ds-description-editor")).toHaveValue(updated);
+  await expect(cmContent(page)).toHaveText(updated);
 });
 
-test("shows the save button and shortcut hint, and saves on click", async ({ page }) => {
+test("shows the save button in the dark toolbar and saves on click", async ({ page }) => {
   await openMemoEditor(page);
 
   await expect(page.locator("#ds-memo-save")).toHaveText("保存");
-  await expect(page.getByText("Ctrl + S で保存 / Esc で取り消し")).toBeVisible();
 
   const updated = `memo button save ${Date.now()}`;
-  await page.locator("#ds-description-editor").fill(updated);
+  await cmContent(page).fill(updated);
   await page.locator("#ds-memo-save").click();
   await expect(page.locator("#ds-memo-status")).toHaveText("保存しました");
 
   await page.reload();
   await waitForPageSettle(page);
-  await expect(page.locator("#ds-description-editor")).toHaveValue(updated);
+  await expect(cmContent(page)).toHaveText(updated);
 });
 
 test("preserves newlines when saving from the preview tab", async ({ page }) => {
   await openMemoEditor(page);
 
-  const editor = page.locator("#ds-description-editor");
+  const editor = cmContent(page);
   await editor.fill("line 1\nline 2\nline 3");
-  await page.getByRole("tab", { name: "プレビュー" }).click();
+  await page.getByRole("tab", { name: "プレビューのみ" }).click();
   await page.locator("#ds-memo-save").click();
   await expect(page.locator("#ds-memo-status")).toHaveText("保存しました");
 
@@ -81,7 +85,7 @@ test("cancels the pending memo autosave on Escape and reverts content", async ({
   await openMemoEditor(page);
 
   const baseline = `memo baseline ${Date.now()}`;
-  await page.locator("#ds-description-editor").fill(baseline);
+  await cmContent(page).fill(baseline);
   await page.locator("#ds-memo-save").click();
   await expect(page.locator("#ds-memo-status")).toHaveText("保存しました");
 
@@ -91,9 +95,9 @@ test("cancels the pending memo autosave on Escape and reverts content", async ({
   });
   await page.clock.install();
 
-  await page.locator("#ds-description-editor").fill(`${baseline} 取消`);
-  await page.locator("#ds-description-editor").press("Escape");
-  await expect(page.locator("#ds-description-editor")).toHaveValue(baseline);
+  await cmContent(page).fill(`${baseline} 取消`);
+  await cmContent(page).press("Escape");
+  await expect(cmContent(page)).toHaveText(baseline);
 
   await page.clock.fastForward(1000);
   expect(puts).toEqual([]);

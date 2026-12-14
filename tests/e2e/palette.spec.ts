@@ -106,20 +106,28 @@ test("renders the same palette on the DS screen (BDD-TM-038)", async ({ page }) 
   const ds = await computed(page, ".ds");
   expect(ds?.background).toBe("rgb(204, 204, 204)");
 
-  const pane = await computed(page, ".ds__pane--memo");
-  expect(pane?.borderWidth).toBe("0px");
+  const board = await computed(page, ".ds-board");
+  expect(board?.background).toBe("rgb(250, 250, 250)");
+  expect(board?.borderColor).toBe("rgb(140, 140, 140)");
+  expect(board?.borderWidth).toBe("1px");
 
-  const editor = await computed(page, ".ds-memo__editor");
+  const toolbar = await computed(page, ".ds-toolbar");
+  expect(toolbar?.background).toBe("rgb(38, 38, 38)");
+
+  const gutter = await computed(page, ".ds-gutter");
+  expect(gutter?.background).toBe("rgb(235, 235, 235)");
+
+  const editor = await computed(page, "#ds-editor-mount .cm-editor");
   expect(editor?.background).toBe("rgb(250, 250, 250)");
   expect(editor?.color).toBe("rgb(31, 31, 31)");
-  expect(editor?.borderWidth).toBe("1px");
+  expect(editor?.fontFamily).toContain("Atkinson Hyperlegible");
 
-  const saveButton = await computed(page, ".ds-memo__save");
-  expect(saveButton?.background).toBe("rgb(38, 38, 38)");
+  const saveButton = await computed(page, "#ds-memo-save");
+  expect(saveButton?.background).toBe("rgb(58, 58, 58)");
 
-  const activeTab = await computed(page, '.description-tab[aria-selected="true"]');
+  const activeTab = await computed(page, '.ds-gutter-btn[aria-selected="true"]');
   expect(activeTab?.background).toBe("rgb(38, 38, 38)");
-  expect(activeTab?.color).toBe("rgb(220, 220, 220)");
+  expect(activeTab?.color).toBe("rgb(255, 255, 255)");
 });
 
 test("keeps done as an inverted monochrome accent (BDD-TM-038)", async ({ page }) => {

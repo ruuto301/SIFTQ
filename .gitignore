@@ -23,6 +23,8 @@
 !/poc-implementation-plan.md
 !/src/
 !/src/**
+!/client/
+!/client/**
 !/tests/
 !/tests/**
 !/scripts/

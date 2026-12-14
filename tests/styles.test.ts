@@ -78,39 +78,56 @@ describe("styles regression guards", () => {
   });
 });
 
-describe("DS HackMD-style memo", () => {
-  it("uses 1400px max-width and centering", () => {
+describe("DS v3 aligned board & CodeMirror 6 (BDD-TM-038)", () => {
+  it("uses #cccccc outer background, 20px top padding, and 1360px centered board", () => {
     const pageFrame = cssBlock(/(?:^|\n)\.ds-page\s*\{[^}]*\}/);
-    expect(pageFrame).toContain("max-width: 1400px;");
-    expect(pageFrame).toContain("margin: 0 auto;");
-    expect(pageFrame).toContain("padding: 24px;");
+    expect(pageFrame).toContain("background: #cccccc;");
+    expect(pageFrame).toContain("padding: 20px 24px 24px;");
+
+    const ds = cssBlock(/(?:^|\n)\.ds\s*\{[^}]*\}/);
+    expect(ds).toContain("max-width: 1360px;");
+    expect(ds).toContain("background: #cccccc;");
+
+    const board = cssBlock(/(?:^|\n)\.ds-board\s*\{[^}]*\}/);
+    expect(board).toContain("border: 1px solid #8c8c8c;");
+    expect(board).toContain("border-radius: 8px;");
+    expect(board).toContain("background: #fafafa;");
   });
 
-  it("eliminates the outer 2px border and thick focus outline, and styles the editor as a readable light paper surface", () => {
-    const pane = cssBlock(/(?:^|\n)\.ds__pane\s*\{[^}]*\}/);
-    expect(pane).toContain("border: 0;");
-    expect(pane).toContain("background: transparent;");
+  it("styles the #262626 dark toolbar, 30px #ebebeb center gutter, CodeMirror 6 highlights, and #fafafa paper panes", () => {
+    const toolbar = cssBlock(/(?:^|\n)\.ds-toolbar\s*\{[^}]*\}/);
+    expect(toolbar).toContain("height: 38px;");
+    expect(toolbar).toContain("background: #262626;");
+    expect(toolbar).toContain("color: #dcdcdc;");
 
-    const sharedSurface = cssBlock(/(?:^|\n)\.ds-memo__editor,\s*\n\.ds-memo__preview\s*\{[^}]*\}/);
-    expect(sharedSurface).toContain("background: #fafafa;");
-    expect(sharedSurface).toContain("color: #1f1f1f;");
-    expect(sharedSurface).toContain("border: 1px solid #d0d0d0;");
-    expect(sharedSurface).toContain("padding: 16px 20px;");
+    const gutter = cssBlock(/(?:^|\n)\.ds-gutter\s*\{[^}]*\}/);
+    expect(gutter).toContain("width: 30px;");
+    expect(gutter).toContain("background: #ebebeb;");
+    expect(gutter).toContain("border-left: 1px solid #bdbdbd;");
+    expect(gutter).toContain("border-right: 1px solid #bdbdbd;");
 
-    const editor = cssBlock(/(?:^|\n)\.ds-memo__editor\s*\{[^}]*\}/);
-    expect(editor).toContain("font-size: 14.5px;");
-    expect(editor).toContain("line-height: 1.7;");
+    const paneInner = cssBlock(/(?:^|\n)\.ds-memo__pane-inner\s*\{[^}]*\}/);
+    expect(paneInner).toContain("padding: 36px 40px 96px;");
 
-    const focus = cssBlock(/(?:^|\n)\.ds-memo__editor:focus,\s*\n\.ds-memo__editor:focus-visible\s*\{[^}]*\}/);
-    expect(focus).toContain("outline: none;");
-    expect(focus).not.toContain("2px solid #1f1f1f");
+    const cmEditor = cssBlock(/(?:^|\n)\.ds-memo__pane--edit \.cm-editor\s*\{[^}]*\}/);
+    expect(cmEditor).toContain("Atkinson Hyperlegible");
+    expect(cmEditor).toContain("color: #1f1f1f;");
+    expect(cmEditor).toContain("background: #fafafa;");
+
+    const mdMark = cssBlock(/(?:^|\n)\.cm-md-mark\s*\{[^}]*\}/);
+    expect(mdMark).toContain("color: #595959;");
+
+    const previewLink = cssBlock(/(?:^|\n)\.ds-memo__preview a\s*\{[^}]*\}/);
+    expect(previewLink).toContain("color: #1f1f1f;");
+    expect(previewLink).toContain("text-decoration: underline;");
+    expect(previewLink).toContain("text-underline-offset: 3px;");
   });
 
-  it("defines the split workspace and drops old two-pane, resizer, settings and browser panes", () => {
-    expect(STYLES_CSS).toContain(".ds__pane--memo");
-    expect(STYLES_CSS).toContain(".ds-memo");
+  it("defines the workspace and drops old two-pane, resizer, settings and browser panes", () => {
+    expect(STYLES_CSS).toContain(".ds-board");
+    expect(STYLES_CSS).toContain(".ds-gutter");
     expect(STYLES_CSS).toContain(".ds-memo__workspace");
-    expect(STYLES_CSS).toContain(".ds-memo__foot");
+    expect(STYLES_CSS).toContain(".ds-memo__preview");
     for (const stale of [".ds__resizer", ".ds__group", ".ds-task", ".ds--browser-max", ".ds-settings__card", ".ds__tab2", ".ds__tab.active", ".ds__pane--browser", ".ds__pane--chat", ".dsh-chat__send"]) {
       expect(STYLES_CSS, stale).not.toContain(stale);
     }
