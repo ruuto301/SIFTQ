@@ -539,7 +539,7 @@ describe("Task detail and metadata menus", () => {
 });
 
 describe("BDD-TM-006: DS description preview tabs", () => {
-  it("defaults a markdown description to プレビュー", async () => {
+  it("always defaults a markdown description to 編集", async () => {
     dsMemoRepo = createMemoryDsMemoRepository({
       owner_id: "local",
       content: "**bold**",
@@ -549,13 +549,13 @@ describe("BDD-TM-006: DS description preview tabs", () => {
 
     const body = await (await request("/ds")).text();
 
-    expect(body).toContain('data-description-tabs="true" data-default-tab="preview"');
+    expect(body).toContain('data-description-tabs="true" data-default-tab="edit"');
     expect(body).toContain('id="ds-description-panel-edit"');
     expect(body).toContain('id="ds-description-panel-preview"');
     expect(body).toContain('data-description-preview="true"');
-    expect(body).toMatch(/data-description-tab="preview"[^>]*aria-selected="true"/);
-    expect(body).toMatch(/data-description-panel="preview" data-description-preview="true"><\/div>/);
-    expect(body).toMatch(/data-description-panel="edit" hidden=""/);
+    expect(body).toMatch(/data-description-tab="edit"[^>]*aria-selected="true"/);
+    expect(body).toMatch(/data-description-panel="edit">/);
+    expect(body).toMatch(/data-description-panel="preview" data-description-preview="true" hidden=""/);
   });
 
   it("defaults an empty description to 編集", async () => {

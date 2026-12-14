@@ -107,8 +107,15 @@ test("renders the same palette on the DS screen (BDD-TM-038)", async ({ page }) 
   expect(ds?.background).toBe("rgb(204, 204, 204)");
 
   const pane = await computed(page, ".ds__pane--memo");
-  expect(pane?.background).toBe("rgb(216, 216, 216)");
-  expect(pane?.borderWidth).toBe("2px");
+  expect(pane?.borderWidth).toBe("0px");
+
+  const editor = await computed(page, ".ds-memo__editor");
+  expect(editor?.background).toBe("rgb(250, 250, 250)");
+  expect(editor?.color).toBe("rgb(31, 31, 31)");
+  expect(editor?.borderWidth).toBe("1px");
+
+  const saveButton = await computed(page, ".ds-memo__save");
+  expect(saveButton?.background).toBe("rgb(38, 38, 38)");
 
   const activeTab = await computed(page, '.description-tab[aria-selected="true"]');
   expect(activeTab?.background).toBe("rgb(38, 38, 38)");

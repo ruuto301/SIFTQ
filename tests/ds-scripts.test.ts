@@ -25,10 +25,11 @@ describe("DS script", () => {
     }
   });
 
-  it("initializes cleanly on DOMContentLoaded and htmx:load with a double-init guard", () => {
+  it("initializes cleanly on DOMContentLoaded and htmx:load with a double-init guard and focuses editor", () => {
     expect(DS_SCRIPT).toContain("dataset.dsInitialized");
     expect(DS_SCRIPT).toContain('document.addEventListener("DOMContentLoaded", initDsMemo)');
     expect(DS_SCRIPT).toContain('document.addEventListener("htmx:load", initDsMemo)');
+    expect(DS_SCRIPT).toContain("editor.focus({ preventScroll: true })");
   });
 
   it("tracks dirty state and autosaves to PUT /api/ds after 600ms", () => {
