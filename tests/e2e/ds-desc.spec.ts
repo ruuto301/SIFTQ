@@ -63,7 +63,7 @@ test("highlights headings and markdown marks in CodeMirror 6 and supports Tab in
 
   const mark = page.locator("#ds-editor-mount .cm-md-mark").first();
   await expect(mark).toBeVisible();
-  expect(await mark.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(89, 89, 89)");
+  expect(await mark.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(154, 160, 166)");
 
   await page.locator("#ds-editor-mount .cm-line").nth(1).click();
   await editor.press("Tab");
@@ -83,7 +83,7 @@ test("updates live preview while typing in split mode and persists across reload
   await expect(preview.locator("script")).toHaveCount(0);
 
   const link = preview.locator("a");
-  expect(await link.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(31, 31, 31)");
+  expect(await link.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(232, 234, 237)");
   expect(await link.evaluate((el) => getComputedStyle(el).textDecorationLine)).toContain("underline");
 
   await page.locator("#ds-memo-save").click();
