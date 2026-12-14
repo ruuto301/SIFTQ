@@ -55,6 +55,7 @@ describe("DsPage", () => {
     expect(html).toContain('aria-live="polite"');
     expect(html).toContain("Ctrl + S で保存 / Esc で取り消し");
     expect(html).toContain('id="ds-memo-save"');
+    expect(html).toContain('class="button primary ds-memo__save"');
     expect(html).toContain(">保存<");
     expect(html).toContain('id="ds-memo-error"');
     expect(html).toContain('role="alert"');
@@ -62,18 +63,18 @@ describe("DsPage", () => {
 });
 
 describe("DsPage description tabs", () => {
-  it("renders preview tab selected when memo content is non-empty", () => {
+  it("always renders edit tab selected even when memo content is non-empty", () => {
     const html = renderToString(<DsPage memo={memoFixture({ content: "**bold**", version: 1 })} />);
 
-    expect(html).toContain('data-description-tabs="true" data-default-tab="preview"');
+    expect(html).toContain('data-description-tabs="true" data-default-tab="edit"');
     expect(html).toContain('id="ds-description-tab-edit"');
     expect(html).toContain('id="ds-description-tab-preview"');
     expect(html).toContain('id="ds-description-panel-edit"');
     expect(html).toContain('id="ds-description-panel-preview"');
-    expect(html).toMatch(/data-description-tab="preview"[^>]*aria-selected="true"[^>]*tabindex="0"/);
-    expect(html).toMatch(/data-description-tab="edit"[^>]*aria-selected="false"[^>]*tabindex="-1"/);
-    expect(html).toMatch(/data-description-panel="edit" hidden=""/);
-    expect(html).toMatch(/data-description-panel="preview" data-description-preview="true"><\/div>/);
+    expect(html).toMatch(/data-description-tab="edit"[^>]*aria-selected="true"[^>]*tabindex="0"/);
+    expect(html).toMatch(/data-description-tab="preview"[^>]*aria-selected="false"[^>]*tabindex="-1"/);
+    expect(html).toMatch(/data-description-panel="edit">/);
+    expect(html).toMatch(/data-description-panel="preview" data-description-preview="true" hidden=""/);
   });
 
   it("renders edit tab selected when memo content is empty", () => {

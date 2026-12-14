@@ -2,14 +2,13 @@ import type { FC } from "hono/jsx";
 import type { DsMemo } from "../ds-memo";
 import {
   DescriptionTabList,
-  descriptionDefaultTab,
   descriptionPanelId,
   descriptionTabId,
 } from "../components/DescriptionTabs";
 import { DescriptionContent } from "../components/DescriptionContent";
 
 function MemoDescriptionField({ content }: { content: string }) {
-  const selected = descriptionDefaultTab(content);
+  const selected = "edit";
   return (
     <div class="ds-memo__description-field" data-description-tabs data-default-tab={selected}>
       <DescriptionTabList prefix="ds-description" selected={selected} />
@@ -19,7 +18,6 @@ function MemoDescriptionField({ content }: { content: string }) {
         role="tabpanel"
         aria-labelledby={descriptionTabId("ds-description", "edit")}
         data-description-panel="edit"
-        hidden={selected !== "edit"}
       >
         <div
           aria-label="Description"
@@ -49,7 +47,7 @@ function MemoDescriptionField({ content }: { content: string }) {
         aria-labelledby={descriptionTabId("ds-description", "preview")}
         data-description-panel="preview"
         data-description-preview
-        hidden={selected !== "preview"}
+        hidden
       ></div>
     </div>
   );
@@ -67,7 +65,7 @@ export const DsPage: FC<{ memo: DsMemo }> = ({ memo }) => {
             <div class="ds-memo__foot">
               <span class="ds-memo__status" id="ds-memo-status" role="status" aria-live="polite"></span>
               <span class="ds-memo__hint">Ctrl + S で保存 / Esc で取り消し</span>
-              <button type="button" class="button ds-memo__save" id="ds-memo-save">
+              <button type="button" class="button primary ds-memo__save" id="ds-memo-save">
                 保存
               </button>
             </div>

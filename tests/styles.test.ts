@@ -79,11 +79,27 @@ describe("styles regression guards", () => {
 });
 
 describe("DS single-pane memo", () => {
-  it("keeps the DS page full width without a max-width cap", () => {
+  it("matches the Tasks page max-width and centering", () => {
     const pageFrame = cssBlock(/(?:^|\n)\.ds-page\s*\{[^}]*\}/);
-    expect(pageFrame).toContain("width: 100%;");
-    expect(pageFrame).not.toContain("max-width:");
-    expect(pageFrame).not.toContain("margin: 0 auto;");
+    expect(pageFrame).toContain("max-width: 1180px;");
+    expect(pageFrame).toContain("margin: 0 auto;");
+    expect(pageFrame).toContain("padding: 24px;");
+  });
+
+  it("eliminates the outer 2px border and styles the editor as a readable light paper surface", () => {
+    const pane = cssBlock(/(?:^|\n)\.ds__pane\s*\{[^}]*\}/);
+    expect(pane).toContain("border: 0;");
+    expect(pane).toContain("background: transparent;");
+
+    const sharedSurface = cssBlock(/(?:^|\n)\.ds-memo__editor,\s*\n\.ds-memo__preview\s*\{[^}]*\}/);
+    expect(sharedSurface).toContain("background: #fafafa;");
+    expect(sharedSurface).toContain("color: #1f1f1f;");
+    expect(sharedSurface).toContain("border: 1px solid #b0b0b0;");
+    expect(sharedSurface).toContain("padding: 16px 20px;");
+
+    const editor = cssBlock(/(?:^|\n)\.ds-memo__editor\s*\{[^}]*\}/);
+    expect(editor).toContain("font-size: 14.5px;");
+    expect(editor).toContain("line-height: 1.7;");
   });
 
   it("defines the single-pane memo card and drops old two-pane, resizer, settings and browser panes", () => {

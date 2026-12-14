@@ -153,6 +153,10 @@ export const DS_SCRIPT = `(function () {
         revertMemo();
       }
     });
+
+    if (!editor.closest("[hidden]")) {
+      editor.focus({ preventScroll: true });
+    }
   }
 
   if (!document.documentElement.dataset.dsKeydownBound) {

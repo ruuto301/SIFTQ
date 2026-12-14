@@ -51,7 +51,11 @@ test("edits and previews markdown memo content and persists across reload", asyn
 
   await page.reload();
   await waitForPageSettle(page);
-  await expect(page.getByRole("tab", { name: "プレビュー" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "編集" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("#ds-description-editor")).toBeVisible();
+  await expect(page.locator("#ds-description-editor")).toBeFocused();
+
+  await page.getByRole("tab", { name: "プレビュー" }).click();
   await expect(page.locator("[data-description-preview] strong")).toHaveText("bold value");
 });
 
