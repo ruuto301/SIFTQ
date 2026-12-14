@@ -14,17 +14,27 @@ describe("client asset registry", () => {
     }
   });
 
-  it("loads every registered asset from Layout", () => {
-    const html = renderToString(
+  it("loads every registered asset from Layout on DS and omits /ds.js on non-DS screens", () => {
+    const tasksHtml = renderToString(
       <Layout active="tasks">
+        <span>content</span>
+      </Layout>,
+    );
+    const dsHtml = renderToString(
+      <Layout active="ds">
         <span>content</span>
       </Layout>,
     );
     for (const asset of CLIENT_ASSETS) {
       if (asset.kind === "style") {
-        expect(html, asset.path).toContain(`href="${asset.path}"`);
+        expect(tasksHtml, asset.path).toContain(`href="${asset.path}"`);
+        expect(dsHtml, asset.path).toContain(`href="${asset.path}"`);
+      } else if (asset.path === "/ds.js") {
+        expect(tasksHtml, asset.path).not.toContain(`src="${asset.path}"`);
+        expect(dsHtml, asset.path).toContain(`src="${asset.path}"`);
       } else {
-        expect(html, asset.path).toContain(`src="${asset.path}"`);
+        expect(tasksHtml, asset.path).toContain(`src="${asset.path}"`);
+        expect(dsHtml, asset.path).toContain(`src="${asset.path}"`);
       }
     }
   });

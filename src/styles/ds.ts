@@ -1,78 +1,114 @@
 export const DS_CSS = `
-/* DS page frame: HackMD-style workspace up to 1400px wide. */
+/* DS page frame: aligned 1360px board on #cccccc page background (v3). */
 .ds-page {
-  margin: 0 auto;
-  max-width: 1400px;
-  padding: 24px;
+  background: #cccccc;
+  display: flex;
+  justify-content: center;
+  padding: 20px 24px 24px;
   width: 100%;
 }
 
-/* DS shell: flat memo workspace on the page background. */
 .ds {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 152px);
+  width: 100%;
+  max-width: 1360px;
+  height: calc(100dvh - 115px);
   min-height: 320px;
   background: #cccccc;
-  color: #303030;
+  color: #1f1f1f;
 }
 
-.ds__pane {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-  min-width: 0;
-  background: transparent;
-  border: 0;
-}
-
-.ds__pane--memo {
-  min-height: 0;
-}
-
-.ds-memo {
+.ds-board {
+  width: 100%;
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: transparent;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid #8c8c8c;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  background: #fafafa;
 }
 
-.ds-memo__body {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 0 0 12px;
-}
-
-.ds-memo__toolbar {
+.ds-toolbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  justify-content: flex-end;
+  height: 38px;
+  padding: 0 14px;
+  background: #262626;
+  color: #dcdcdc;
+  flex-shrink: 0;
+}
+
+.ds-toolbar__right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ds-memo__status {
+  font-size: 12px;
+  color: #dcdcdc;
+}
+
+.ds-memo__status--dirty,
+.ds-memo__status--error {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.ds-memo__status--saving,
+.ds-memo__status--saved {
+  color: #dcdcdc;
+  font-weight: 400;
+}
+
+.ds-save-btn {
+  height: 26px;
+  padding: 0 12px;
+  border: 1px solid #dcdcdc;
+  border-radius: 4px;
+  background: #3a3a3a;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ds-save-btn:hover {
+  background: #4e4e4e;
+}
+
+.ds-memo__error {
+  margin: 0;
+  padding: 8px 14px;
+  border-bottom: 1px solid #bdbdbd;
+  background: #ebebeb;
+  color: #1f1f1f;
+  font-size: 12px;
 }
 
 .ds-memo__workspace {
   flex: 1;
   min-height: 0;
   display: flex;
-  gap: 16px;
+  background: #fafafa;
 }
 
-.ds[data-ds-mode="split"] .ds-memo__workspace {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 16px;
+.ds-memo__pane {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  background: #fafafa;
 }
 
-.ds[data-ds-mode="edit"] .ds-memo__workspace,
-.ds[data-ds-mode="preview"] .ds-memo__workspace {
-  max-width: 960px;
-  width: 100%;
-  margin: 0 auto;
+.ds-memo__pane-inner {
+  padding: 36px 40px 96px;
+  min-height: 100%;
 }
 
 .ds[data-ds-mode="edit"] .ds-memo__pane--preview,
@@ -80,117 +116,224 @@ export const DS_CSS = `
   display: none;
 }
 
-.ds-memo__pane {
+/* Center gutter (30px) with SVG mode & sync-scroll controls. */
+.ds-gutter {
+  width: 30px;
+  flex-shrink: 0;
+  background: #ebebeb;
+  border-left: 1px solid #bdbdbd;
+  border-right: 1px solid #bdbdbd;
   display: flex;
-  flex: 1;
   flex-direction: column;
-  min-height: 0;
-  min-width: 0;
-}
-
-.ds-memo__editor,
-.ds-memo__preview {
-  flex: 1;
-  min-height: 160px;
-  padding: 16px 20px;
-  border: 1px solid #d0d0d0;
-  border-radius: 8px;
-  background: #fafafa;
-  color: #1f1f1f;
-}
-
-.ds-memo__editor {
-  width: 100%;
-  resize: none;
-  font: inherit;
-  font-size: 14.5px;
-  line-height: 1.7;
-  overflow: auto;
-}
-
-.ds-memo__editor:focus,
-.ds-memo__editor:focus-visible {
-  border-color: #9a9a9a;
-  outline: none;
-  box-shadow: 0 0 0 2px rgba(31, 31, 31, 0.08);
-}
-
-.ds-memo__preview {
-  overflow: auto;
-}
-
-.ds-memo__foot {
-  display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
+  justify-content: space-between;
+  padding: 8px 0;
+}
+
+.ds-gutter__group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ds-gutter-btn {
+  width: 22px;
+  height: 22px;
   padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #303030;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
 }
 
-.ds-memo__status {
-  font-size: 12px;
-  color: #555555;
-}
-
-.ds-memo__status--dirty,
-.ds-memo__status--error {
+.ds-gutter-btn:hover {
+  background: #dcdcdc;
   color: #1f1f1f;
-  font-weight: 700;
 }
 
-.ds-memo__status--saving,
-.ds-memo__status--saved {
-  color: #555555;
+.ds-gutter-btn.is-active {
+  background: #262626;
+  color: #ffffff;
+}
+
+/* CodeMirror 6 editor surface & BDD-TM-038 monochrome high-contrast syntax. */
+.ds-memo__pane--edit .cm-editor {
+  height: auto;
+  font-family: "Atkinson Hyperlegible", "Noto Sans JP", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 15.5px;
+  line-height: 1.75;
+  color: #1f1f1f;
+  background: #fafafa;
+}
+
+.ds-memo__pane--edit .cm-editor.cm-focused {
+  outline: none;
+}
+
+.ds-memo__pane--edit .cm-scroller {
+  font-family: inherit;
+  overflow: visible;
+}
+
+.ds-memo__pane--edit .cm-content {
+  padding: 0;
+  caret-color: #111111;
+}
+
+.ds-memo__pane--edit .cm-line {
+  padding: 1px 0;
+}
+
+.cm-md-h1 {
+  font-size: 1.75em;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #1f1f1f;
+}
+
+.cm-md-h2 {
+  font-size: 1.4em;
+  font-weight: 700;
+  line-height: 1.45;
+  color: #1f1f1f;
+}
+
+.cm-md-h3 {
+  font-size: 1.18em;
+  font-weight: 700;
+  line-height: 1.5;
+  color: #1f1f1f;
+}
+
+.cm-md-mark {
+  color: #595959;
   font-weight: 400;
 }
 
-.ds-memo__hint {
-  font-size: 12px;
-  color: #555555;
+.cm-md-bold {
+  font-weight: 700;
 }
 
-.ds-memo__save {
-  margin-left: auto;
+.cm-md-italic {
+  font-style: italic;
 }
 
-.ds-memo__error {
-  margin: 8px 0 0;
-  padding: 8px 12px;
-  border: 1px solid #d0d0d0;
-  border-radius: 8px;
-  background: #fafafa;
+.cm-md-strike {
+  text-decoration: line-through;
+  color: #595959;
+}
+
+.cm-md-link {
   color: #1f1f1f;
-  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-.ds .button {
-  border-radius: 8px;
+.cm-md-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: #ebebeb;
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 0.9em;
 }
 
-.ds .button.small {
-  min-height: 28px;
-  padding: 4px 12px;
-  font-size: 12px;
+/* Preview pane overrides for DS paper surface (Tasks/Ideas .description-preview stays untouched). */
+.ds-memo__preview {
+  background: #fafafa;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  font-size: 15.5px;
+  line-height: 1.75;
+  color: #1f1f1f;
+  word-break: break-word;
 }
 
-@media (width < 40rem) {
+.ds-memo__preview h1,
+.ds-memo__preview h2 {
+  margin: 1.4em 0 0.7em;
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid #bdbdbd;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #1f1f1f;
+}
+
+.ds-memo__preview h1:first-child,
+.ds-memo__preview h2:first-child {
+  margin-top: 0;
+}
+
+.ds-memo__preview h1 {
+  font-size: 1.75em;
+}
+
+.ds-memo__preview h2 {
+  font-size: 1.4em;
+}
+
+.ds-memo__preview h3 {
+  font-size: 1.18em;
+  font-weight: 700;
+  line-height: 1.5;
+  color: #1f1f1f;
+  margin: 1.1em 0 0.5em;
+}
+
+.ds-memo__preview p {
+  margin: 0.75em 0;
+}
+
+.ds-memo__preview ul,
+.ds-memo__preview ol {
+  margin: 0.5em 0;
+  padding-left: 1.6em;
+}
+
+.ds-memo__preview li {
+  margin: 0.25em 0;
+}
+
+.ds-memo__preview li.task-list-item {
+  list-style: none;
+  margin-left: -1.35em;
+}
+
+.ds-memo__preview input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  margin: 0 8px 0 0;
+  vertical-align: -2px;
+  accent-color: #1f1f1f;
+}
+
+.ds-memo__preview a {
+  color: #1f1f1f;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 600;
+}
+
+@media (max-width: 900px) {
   .ds-page {
-    padding: 16px;
+    padding: 12px 12px 12px;
   }
-}
 
-@media (width < 60rem) {
   .ds {
     height: calc(100dvh - 152px);
     min-height: 320px;
   }
 
-  .ds-mode-tab--split {
-    display: none;
+  .ds-memo__pane-inner {
+    padding: 20px 16px 72px;
   }
 
-  .ds[data-ds-mode="split"] .ds-memo__workspace {
-    display: flex;
+  .ds-mode-tab--split {
+    display: none;
   }
 
   .ds[data-ds-mode="split"] .ds-memo__pane--preview {

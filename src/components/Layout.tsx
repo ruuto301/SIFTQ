@@ -22,7 +22,7 @@ export const Layout: FC<{ active: ActiveKey; children?: JSX.Element }> = ({
           <link rel="stylesheet" href={asset.path} key={asset.path} />
         ))}
         <script src={HTMX_SCRIPT} defer></script>
-        {SCRIPT_ASSETS.map((asset) => (
+        {SCRIPT_ASSETS.filter((asset) => asset.path !== "/ds.js" || active === "ds").map((asset) => (
           <script src={asset.path} defer key={asset.path}></script>
         ))}
       </DocumentHead>

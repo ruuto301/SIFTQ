@@ -27,6 +27,7 @@
   },
   "include": [
     "src",
+    "client",
     "scripts",
     "tests",
     "vite.config.ts",
