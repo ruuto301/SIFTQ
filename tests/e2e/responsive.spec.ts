@@ -92,9 +92,14 @@ test("keeps the DS memo editor usable inside the viewport on narrow screens (Iss
       .toBeLessThanOrEqual(viewport.height);
   }
 
-  // 390px (Issue AC): the page itself stays about one viewport tall.
+  // 390px (Issue AC): the page itself stays about one viewport tall and defaults to edit tab.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/ds");
+  await expect(page.getByRole("tab", { name: "編集" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("#ds-mode-tab-split")).toBeHidden();
+  await expect(page.locator("#ds-description-editor")).toBeVisible();
+  await expect(page.locator("#ds-description-editor")).toBeFocused();
+  await expect(page.locator("[data-description-preview]")).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollHeight))
     .toBeLessThanOrEqual(844 + 24);
   await expectNoHorizontalOverflow(page);

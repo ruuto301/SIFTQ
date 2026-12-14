@@ -538,8 +538,8 @@ describe("Task detail and metadata menus", () => {
   });
 });
 
-describe("BDD-TM-006: DS description preview tabs", () => {
-  it("always defaults a markdown description to 編集", async () => {
+describe("BDD-TM-006: DS description mode tabs", () => {
+  it("defaults a markdown description to 分割 on PC", async () => {
     dsMemoRepo = createMemoryDsMemoRepository({
       owner_id: "local",
       content: "**bold**",
@@ -549,21 +549,19 @@ describe("BDD-TM-006: DS description preview tabs", () => {
 
     const body = await (await request("/ds")).text();
 
-    expect(body).toContain('data-description-tabs="true" data-default-tab="edit"');
+    expect(body).toContain('data-ds-mode="split"');
     expect(body).toContain('id="ds-description-panel-edit"');
     expect(body).toContain('id="ds-description-panel-preview"');
     expect(body).toContain('data-description-preview="true"');
-    expect(body).toMatch(/data-description-tab="edit"[^>]*aria-selected="true"/);
-    expect(body).toMatch(/data-description-panel="edit">/);
-    expect(body).toMatch(/data-description-panel="preview" data-description-preview="true" hidden=""/);
+    expect(body).toMatch(/data-ds-mode-tab="split"[^>]*aria-selected="true"/);
+    expect(body).toContain('<textarea id="ds-description-editor"');
   });
 
-  it("defaults an empty description to 編集", async () => {
+  it("defaults an empty description to 分割 on PC", async () => {
     const body = await (await request("/ds")).text();
 
-    expect(body).toContain('data-description-tabs="true" data-default-tab="edit"');
-    expect(body).toMatch(/data-description-tab="edit"[^>]*aria-selected="true"/);
-    expect(body).toMatch(/data-description-panel="preview" data-description-preview="true" hidden=""/);
+    expect(body).toContain('data-ds-mode="split"');
+    expect(body).toMatch(/data-ds-mode-tab="split"[^>]*aria-selected="true"/);
   });
 });
 

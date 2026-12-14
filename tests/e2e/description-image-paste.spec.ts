@@ -172,16 +172,15 @@ test("pasting an image into the DS description saves and renders it (BDD-TM-049)
     await expect(editor).toBeVisible();
 
     await pasteImage(page, "#ds-description-editor", PIXEL_PNG);
-    await expect(editor.locator("img.description-image")).toHaveCount(1);
-    const token = await page.locator("#ds-memo-content").inputValue();
-    expect(token).toMatch(/^\/api\/images\/[0-9A-Za-z_-]+$/);
+    await expect(editor).toHaveValue(/^!\[image\]\(\/api\/images\/[0-9A-Za-z_-]+\)$/);
+    await expect(page.locator("[data-description-preview] img")).toHaveCount(1);
 
     // The description autosaves after the input stops.
     await expect(page.locator("#ds-memo-status")).toHaveText("保存しました");
 
     await page.reload();
-    await page.getByRole("tab", { name: "編集" }).click();
-    await expect(page.locator("#ds-description-editor img.description-image")).toHaveCount(1);
+    await expect(page.locator("#ds-description-editor")).toHaveValue(/^!\[image\]\(\/api\/images\/[0-9A-Za-z_-]+\)$/);
+    await expect(page.locator("[data-description-preview] img")).toHaveCount(1);
   } finally {
     await clearDsMemo(page);
   }
@@ -196,13 +195,13 @@ test("caps the description image and opens it in a lightbox (BDD-TM-051)", async
     await page.goto("/ds");
     await pasteImage(page, "#ds-description-editor", PIXEL_PNG);
 
-    const editorImage = page.locator("#ds-description-editor img.description-image");
-    await expect(editorImage).toHaveCount(1);
-    expect(await editorImage.evaluate((el) => getComputedStyle(el).maxHeight)).toBe("180px");
+    const previewImage = page.locator("[data-description-preview] img");
+    await expect(previewImage).toHaveCount(1);
+    expect(await previewImage.evaluate((el) => getComputedStyle(el).maxHeight)).toBe("180px");
 
-    expect(await editorImage.evaluate((el) => getComputedStyle(el).objectFit)).toBe("contain");
+    expect(await previewImage.evaluate((el) => getComputedStyle(el).objectFit)).toBe("contain");
 
-    await editorImage.click();
+    await previewImage.click();
     await expect(page.locator("[data-description-lightbox]")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.locator("[data-description-lightbox]")).toBeHidden();
@@ -222,9 +221,10 @@ test("keeps one image when the clipboard holds the same image twice (BDD-TM-052)
     await expect(editor).toBeVisible();
 
     await editor.evaluate(dispatchDuplicatePaste, PIXEL_PNG);
-    await expect(editor.locator("img.description-image")).toHaveCount(1);
+    await expect(editor).toHaveValue(/^!\[image\]\(\/api\/images\/[0-9A-Za-z_-]+\)$/);
+    await expect(page.locator("[data-description-preview] img")).toHaveCount(1);
 
-    const image = editor.locator("img.description-image").first();
+    const image = page.locator("[data-description-preview] img").first();
     expect(await image.evaluate((el) => getComputedStyle(el).maxHeight)).toBe("180px");
     const maxWidth = await image.evaluate((el) => getComputedStyle(el).maxWidth);
     expect(maxWidth).toMatch(/300px/);

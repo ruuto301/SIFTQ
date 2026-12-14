@@ -1,66 +1,70 @@
 import type { FC } from "hono/jsx";
 import type { DsMemo } from "../ds-memo";
-import {
-  DescriptionTabList,
-  descriptionPanelId,
-  descriptionTabId,
-} from "../components/DescriptionTabs";
-import { DescriptionContent } from "../components/DescriptionContent";
 
-function MemoDescriptionField({ content }: { content: string }) {
-  const selected = "edit";
+export type DsViewMode = "edit" | "split" | "preview";
+
+const DS_MODES: readonly { mode: DsViewMode; label: string }[] = [
+  { mode: "edit", label: "編集" },
+  { mode: "split", label: "分割" },
+  { mode: "preview", label: "プレビュー" },
+];
+
+function DsModeTabs({ selected }: { selected: DsViewMode }) {
   return (
-    <div class="ds-memo__description-field" data-description-tabs data-default-tab={selected}>
-      <DescriptionTabList prefix="ds-description" selected={selected} />
-      <div
-        id={descriptionPanelId("ds-description", "edit")}
-        class="description-tabs__panel"
-        role="tabpanel"
-        aria-labelledby={descriptionTabId("ds-description", "edit")}
-        data-description-panel="edit"
-      >
-        <div
-          aria-label="Description"
-          class="description-editor ds-memo__editor"
-          contenteditable={true}
-          data-description-editor
-          id="ds-description-editor"
-          role="textbox"
-          aria-multiline="true"
+    <div class="description-tabs ds-mode-tabs" role="tablist" aria-label="DS view mode" data-ds-modes>
+      {DS_MODES.map(({ mode, label }) => (
+        <button
+          key={mode}
+          type="button"
+          role="tab"
+          id={`ds-mode-tab-${mode}`}
+          class={`description-tab ds-mode-tab ds-mode-tab--${mode}`}
+          data-ds-mode-tab={mode}
+          aria-controls={mode === "preview" ? "ds-description-panel-preview" : "ds-description-panel-edit"}
+          aria-selected={mode === selected ? "true" : "false"}
+          tabindex={mode === selected ? 0 : -1}
         >
-          <DescriptionContent description={content} />
-        </div>
-        <textarea
-          class="ds-memo__content"
-          id="ds-memo-content"
-          name="content"
-          data-description-value
-          hidden
-        >
-          {content}
-        </textarea>
-      </div>
-      <div
-        id={descriptionPanelId("ds-description", "preview")}
-        class="description-tabs__panel description-preview ds-memo__preview"
-        role="tabpanel"
-        aria-labelledby={descriptionTabId("ds-description", "preview")}
-        data-description-panel="preview"
-        data-description-preview
-        hidden
-      ></div>
+          {label}
+        </button>
+      ))}
     </div>
   );
 }
 
 export const DsPage: FC<{ memo: DsMemo }> = ({ memo }) => {
+  const initialMode: DsViewMode = "split";
   return (
     <div class="ds-page">
-      <div class="ds" id="ds-root" data-ds-version={memo.version}>
+      <div class="ds" id="ds-root" data-ds-version={memo.version} data-ds-mode={initialMode}>
         <section class="ds__pane ds__pane--memo">
           <div class="ds-memo" id="ds-memo">
             <div class="ds-memo__body">
-              <MemoDescriptionField content={memo.content} />
+              <div class="ds-memo__toolbar">
+                <DsModeTabs selected={initialMode} />
+              </div>
+              <div class="ds-memo__workspace">
+                <div
+                  id="ds-description-panel-edit"
+                  class="ds-memo__pane ds-memo__pane--edit"
+                  data-ds-panel="edit"
+                >
+                  <textarea
+                    id="ds-description-editor"
+                    class="ds-memo__editor"
+                    name="content"
+                    aria-label="Description"
+                    placeholder="Markdown でメモを書く…"
+                  >
+                    {memo.content}
+                  </textarea>
+                </div>
+                <div
+                  id="ds-description-panel-preview"
+                  class="description-preview ds-memo__pane ds-memo__pane--preview ds-memo__preview"
+                  data-ds-panel="preview"
+                  data-description-preview
+                ></div>
+              </div>
             </div>
             <div class="ds-memo__foot">
               <span class="ds-memo__status" id="ds-memo-status" role="status" aria-live="polite"></span>

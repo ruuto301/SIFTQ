@@ -7,7 +7,7 @@ describe("DS script", () => {
     expect(scriptDiagnostics(DS_SCRIPT)).toEqual([]);
   });
 
-  it("does not contain removed two-pane, layout, task list, or composer code", () => {
+  it("does not contain removed two-pane, layout, task list, or contenteditable code", () => {
     for (const removed of [
       "ds-layout:v1",
       "dsLayoutLimits",
@@ -20,12 +20,14 @@ describe("DS script", () => {
       "dsh-chat",
       "ds-browser",
       "ds-settings",
+      "descriptionEditorValue",
+      "linkifyDescriptionEditor",
     ]) {
       expect(DS_SCRIPT).not.toContain(removed);
     }
   });
 
-  it("initializes cleanly on DOMContentLoaded and htmx:load with a double-init guard and focuses editor", () => {
+  it("initializes cleanly on DOMContentLoaded and htmx:load with a double-init guard and focuses textarea", () => {
     expect(DS_SCRIPT).toContain("dataset.dsInitialized");
     expect(DS_SCRIPT).toContain('document.addEventListener("DOMContentLoaded", initDsMemo)');
     expect(DS_SCRIPT).toContain('document.addEventListener("htmx:load", initDsMemo)');
@@ -36,7 +38,6 @@ describe("DS script", () => {
     expect(DS_SCRIPT).toContain('getElementById("ds-root")');
     expect(DS_SCRIPT).toContain('getAttribute("data-ds-version")');
     expect(DS_SCRIPT).toContain('getElementById("ds-description-editor")');
-    expect(DS_SCRIPT).toContain('getElementById("ds-memo-content")');
     expect(DS_SCRIPT).toContain('getElementById("ds-memo-status")');
     expect(DS_SCRIPT).toContain('getElementById("ds-memo-save")');
     expect(DS_SCRIPT).toContain('getElementById("ds-memo-error")');
@@ -49,7 +50,7 @@ describe("DS script", () => {
   });
 });
 
-describe("DS memo error handling, shortcuts, and tabs", () => {
+describe("DS memo error handling, shortcuts, modes, and live preview", () => {
   it("handles 409 conflicts and other save errors", () => {
     expect(DS_SCRIPT).toContain("response.status === 409");
     expect(DS_SCRIPT).toContain("他の更新と衝突しました");
@@ -65,10 +66,11 @@ describe("DS memo error handling, shortcuts, and tabs", () => {
     expect(DS_SCRIPT).toContain("revertMemo()");
   });
 
-  it("does not duplicate global description tab listeners", () => {
-    expect(DS_SCRIPT).not.toContain("handleDescriptionTabClick");
-    expect(DS_SCRIPT).not.toContain("handleDescriptionTabKeydown");
-    expect(DS_SCRIPT).toContain("descriptionEditorValue");
-    expect(DS_SCRIPT).toContain('root.querySelector("[data-description-preview]")');
+  it("supports edit/split/preview modes, narrow-screen edit default, and debounced live preview", () => {
+    expect(DS_SCRIPT).toContain('querySelector("[data-ds-modes]")');
+    expect(DS_SCRIPT).toContain('applyMode(isNarrow() ? "edit" : "split")');
+    expect(DS_SCRIPT).toContain('fetch("/api/markdown/preview"');
+    expect(DS_SCRIPT).toContain("schedulePreview()");
+    expect(DS_SCRIPT).toContain("uploadDescriptionImage");
   });
 });

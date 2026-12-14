@@ -78,15 +78,15 @@ describe("styles regression guards", () => {
   });
 });
 
-describe("DS single-pane memo", () => {
-  it("matches the Tasks page max-width and centering", () => {
+describe("DS HackMD-style memo", () => {
+  it("uses 1400px max-width and centering", () => {
     const pageFrame = cssBlock(/(?:^|\n)\.ds-page\s*\{[^}]*\}/);
-    expect(pageFrame).toContain("max-width: 1180px;");
+    expect(pageFrame).toContain("max-width: 1400px;");
     expect(pageFrame).toContain("margin: 0 auto;");
     expect(pageFrame).toContain("padding: 24px;");
   });
 
-  it("eliminates the outer 2px border and styles the editor as a readable light paper surface", () => {
+  it("eliminates the outer 2px border and thick focus outline, and styles the editor as a readable light paper surface", () => {
     const pane = cssBlock(/(?:^|\n)\.ds__pane\s*\{[^}]*\}/);
     expect(pane).toContain("border: 0;");
     expect(pane).toContain("background: transparent;");
@@ -94,17 +94,22 @@ describe("DS single-pane memo", () => {
     const sharedSurface = cssBlock(/(?:^|\n)\.ds-memo__editor,\s*\n\.ds-memo__preview\s*\{[^}]*\}/);
     expect(sharedSurface).toContain("background: #fafafa;");
     expect(sharedSurface).toContain("color: #1f1f1f;");
-    expect(sharedSurface).toContain("border: 1px solid #b0b0b0;");
+    expect(sharedSurface).toContain("border: 1px solid #d0d0d0;");
     expect(sharedSurface).toContain("padding: 16px 20px;");
 
     const editor = cssBlock(/(?:^|\n)\.ds-memo__editor\s*\{[^}]*\}/);
     expect(editor).toContain("font-size: 14.5px;");
     expect(editor).toContain("line-height: 1.7;");
+
+    const focus = cssBlock(/(?:^|\n)\.ds-memo__editor:focus,\s*\n\.ds-memo__editor:focus-visible\s*\{[^}]*\}/);
+    expect(focus).toContain("outline: none;");
+    expect(focus).not.toContain("2px solid #1f1f1f");
   });
 
-  it("defines the single-pane memo card and drops old two-pane, resizer, settings and browser panes", () => {
+  it("defines the split workspace and drops old two-pane, resizer, settings and browser panes", () => {
     expect(STYLES_CSS).toContain(".ds__pane--memo");
     expect(STYLES_CSS).toContain(".ds-memo");
+    expect(STYLES_CSS).toContain(".ds-memo__workspace");
     expect(STYLES_CSS).toContain(".ds-memo__foot");
     for (const stale of [".ds__resizer", ".ds__group", ".ds-task", ".ds--browser-max", ".ds-settings__card", ".ds__tab2", ".ds__tab.active", ".ds__pane--browser", ".ds__pane--chat", ".dsh-chat__send"]) {
       expect(STYLES_CSS, stale).not.toContain(stale);
@@ -188,11 +193,9 @@ describe("Description preview tabs", () => {
     expect(checkbox).toContain("border: 0;");
   });
 
-  it("sizes the DS description field around the tabs", () => {
-    const field = cssBlock(/(?:^|\n)\.ds-memo__description-field\s*\{[^}]*\}/);
-    expect(field).toContain("flex: 1;");
-    expect(field).toContain("min-height: 0;");
-    expect(field).toContain("flex-direction: column;");
-    expect(STYLES_CSS).toContain(".ds-memo__description-field .description-tabs__panel");
+  it("sizes the DS workspace inside the flex layout", () => {
+    const workspace = cssBlock(/(?:^|\n)\.ds-memo__workspace\s*\{[^}]*\}/);
+    expect(workspace).toContain("flex: 1;");
+    expect(workspace).toContain("min-height: 0;");
   });
 });

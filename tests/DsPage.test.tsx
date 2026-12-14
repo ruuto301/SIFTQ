@@ -12,11 +12,11 @@ function memoFixture(overrides: Partial<DsMemo> = {}): DsMemo {
 }
 
 describe("DsPage", () => {
-  it("renders a single-pane memo editor without left pane, resizer, back button, title, or projects", () => {
+  it("renders a HackMD-style split memo editor without left pane, resizer, back button, title, or projects", () => {
     const html = renderToString(<DsPage memo={memoFixture({ content: "memo body", version: 5 })} />);
 
     expect(html).toContain('class="ds-page"');
-    expect(html).toContain('class="ds" id="ds-root" data-ds-version="5"');
+    expect(html).toContain('class="ds" id="ds-root" data-ds-version="5" data-ds-mode="split"');
     expect(html).toContain('class="ds__pane ds__pane--memo"');
 
     for (const removed of [
@@ -27,27 +27,25 @@ describe("DsPage", () => {
       "data-ds-projects",
       "ds-new-task",
       "ds__status-tabs",
+      "contenteditable",
     ]) {
       expect(html).not.toContain(removed);
     }
   });
 
-  it("renders the contenteditable editor, hidden textarea, footer, and error alert", () => {
+  it("renders a plain textarea editor, preview pane, footer, and error alert", () => {
     const content = "手順は https://example.com/docs を参照";
     const html = renderToString(<DsPage memo={memoFixture({ content, version: 3 })} />);
 
-    expect(html).toContain('id="ds-description-editor"');
-    expect(html).toContain('contenteditable="true"');
-    expect(html).toContain('data-description-editor="true"');
+    expect(html).toContain('<textarea id="ds-description-editor"');
+    expect(html).toContain('class="ds-memo__editor"');
+    expect(html).toContain('name="content"');
     expect(html).toContain('aria-label="Description"');
-    expect(html).toContain('role="textbox"');
-    expect(html).toContain('aria-multiline="true"');
     expect(html).toContain("手順は https://example.com/docs を参照");
 
-    expect(html).toContain('id="ds-memo-content"');
-    expect(html).toContain('name="content"');
-    expect(html).toContain('data-description-value="true"');
-    expect(html).toContain('hidden=""');
+    expect(html).toContain('id="ds-description-panel-edit"');
+    expect(html).toContain('id="ds-description-panel-preview"');
+    expect(html).toContain('data-description-preview="true"');
 
     expect(html).toContain('class="ds-memo__foot"');
     expect(html).toContain('id="ds-memo-status"');
@@ -62,27 +60,24 @@ describe("DsPage", () => {
   });
 });
 
-describe("DsPage description tabs", () => {
-  it("always renders edit tab selected even when memo content is non-empty", () => {
+describe("DsPage mode tabs", () => {
+  it("renders edit, split, and preview tabs with split selected by default", () => {
     const html = renderToString(<DsPage memo={memoFixture({ content: "**bold**", version: 1 })} />);
 
-    expect(html).toContain('data-description-tabs="true" data-default-tab="edit"');
-    expect(html).toContain('id="ds-description-tab-edit"');
-    expect(html).toContain('id="ds-description-tab-preview"');
-    expect(html).toContain('id="ds-description-panel-edit"');
-    expect(html).toContain('id="ds-description-panel-preview"');
-    expect(html).toMatch(/data-description-tab="edit"[^>]*aria-selected="true"[^>]*tabindex="0"/);
-    expect(html).toMatch(/data-description-tab="preview"[^>]*aria-selected="false"[^>]*tabindex="-1"/);
-    expect(html).toMatch(/data-description-panel="edit">/);
-    expect(html).toMatch(/data-description-panel="preview" data-description-preview="true" hidden=""/);
+    expect(html).toContain('data-ds-modes="true"');
+    expect(html).toContain('id="ds-mode-tab-edit"');
+    expect(html).toContain('id="ds-mode-tab-split"');
+    expect(html).toContain('id="ds-mode-tab-preview"');
+    expect(html).toMatch(/data-ds-mode-tab="edit"[^>]*aria-selected="false"[^>]*tabindex="-1"/);
+    expect(html).toMatch(/data-ds-mode-tab="split"[^>]*aria-selected="true"[^>]*tabindex="0"/);
+    expect(html).toMatch(/data-ds-mode-tab="preview"[^>]*aria-selected="false"[^>]*tabindex="-1"/);
+    expect(html).not.toContain('data-description-tabs="true"');
   });
 
-  it("renders edit tab selected when memo content is empty", () => {
+  it("renders split mode selected even when memo content is empty", () => {
     const html = renderToString(<DsPage memo={memoFixture({ content: "", version: 0 })} />);
 
-    expect(html).toContain('data-default-tab="edit"');
-    expect(html).toMatch(/data-description-tab="edit"[^>]*aria-selected="true"[^>]*tabindex="0"/);
-    expect(html).toMatch(/data-description-panel="edit">/);
-    expect(html).toMatch(/data-description-panel="preview" data-description-preview="true" hidden=""/);
+    expect(html).toContain('data-ds-mode="split"');
+    expect(html).toMatch(/data-ds-mode-tab="split"[^>]*aria-selected="true"[^>]*tabindex="0"/);
   });
 });
