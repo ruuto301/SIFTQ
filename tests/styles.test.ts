@@ -89,36 +89,46 @@ describe("DS v3 aligned board & CodeMirror 6 (BDD-TM-038)", () => {
     expect(ds).toContain("background: #cccccc;");
 
     const board = cssBlock(/(?:^|\n)\.ds-board\s*\{[^}]*\}/);
-    expect(board).toContain("border: 1px solid #8c8c8c;");
+    expect(board).toContain("border: 1px solid #5f6368;");
     expect(board).toContain("border-radius: 8px;");
-    expect(board).toContain("background: #fafafa;");
+    expect(board).toContain("background: #202124;");
   });
 
-  it("styles the #262626 dark toolbar, 30px #ebebeb center gutter, CodeMirror 6 highlights, and #fafafa paper panes", () => {
+  it("styles the #17181b dark toolbar, 30px #28292c center gutter, CodeMirror 6 Keep dark highlights, and #202124 paper panes", () => {
     const toolbar = cssBlock(/(?:^|\n)\.ds-toolbar\s*\{[^}]*\}/);
     expect(toolbar).toContain("height: 38px;");
-    expect(toolbar).toContain("background: #262626;");
-    expect(toolbar).toContain("color: #dcdcdc;");
+    expect(toolbar).toContain("background: #17181b;");
+    expect(toolbar).toContain("border-bottom: 1px solid #3c4043;");
+    expect(toolbar).toContain("color: #e8eaed;");
 
     const gutter = cssBlock(/(?:^|\n)\.ds-gutter\s*\{[^}]*\}/);
     expect(gutter).toContain("width: 30px;");
-    expect(gutter).toContain("background: #ebebeb;");
-    expect(gutter).toContain("border-left: 1px solid #bdbdbd;");
-    expect(gutter).toContain("border-right: 1px solid #bdbdbd;");
+    expect(gutter).toContain("background: #28292c;");
+    expect(gutter).toContain("border-left: 1px solid #3c4043;");
+    expect(gutter).toContain("border-right: 1px solid #3c4043;");
+
+    const gutterActive = cssBlock(/(?:^|\n)\.ds-gutter-btn\.is-active\s*\{[^}]*\}/);
+    expect(gutterActive).toContain("background: #e8eaed;");
+    expect(gutterActive).toContain("color: #202124;");
 
     const paneInner = cssBlock(/(?:^|\n)\.ds-memo__pane-inner\s*\{[^}]*\}/);
     expect(paneInner).toContain("padding: 36px 40px 96px;");
 
     const cmEditor = cssBlock(/(?:^|\n)\.ds-memo__pane--edit \.cm-editor\s*\{[^}]*\}/);
-    expect(cmEditor).toContain("Atkinson Hyperlegible");
-    expect(cmEditor).toContain("color: #1f1f1f;");
-    expect(cmEditor).toContain("background: #fafafa;");
+    expect(cmEditor).toContain('Roboto, "Noto Sans JP"');
+    expect(cmEditor).toContain("color: #e8eaed;");
+    expect(cmEditor).toContain("background: #202124;");
 
     const mdMark = cssBlock(/(?:^|\n)\.cm-md-mark\s*\{[^}]*\}/);
-    expect(mdMark).toContain("color: #595959;");
+    expect(mdMark).toContain("color: #9aa0a6;");
+
+    const preview = cssBlock(/(?:^|\n)\.ds-memo__preview\s*\{[^}]*\}/);
+    expect(preview).toContain('Roboto, "Noto Sans JP"');
+    expect(preview).toContain("background: #202124;");
+    expect(preview).toContain("color: #e8eaed;");
 
     const previewLink = cssBlock(/(?:^|\n)\.ds-memo__preview a\s*\{[^}]*\}/);
-    expect(previewLink).toContain("color: #1f1f1f;");
+    expect(previewLink).toContain("color: #e8eaed;");
     expect(previewLink).toContain("text-decoration: underline;");
     expect(previewLink).toContain("text-underline-offset: 3px;");
   });

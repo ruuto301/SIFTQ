@@ -101,33 +101,35 @@ test("outlines the dropdown menu and each item (BDD-TM-038)", async ({ page }) =
   expect(menuItem?.borderColor).toBe("rgb(31, 31, 31)");
 });
 
-test("renders the same palette on the DS screen (BDD-TM-038)", async ({ page }) => {
+test("renders the Google Keep dark theme on the DS screen while keeping outer frame (BDD-TM-038)", async ({ page }) => {
   await page.goto("/ds");
-  const ds = await computed(page, ".ds");
-  expect(ds?.background).toBe("rgb(204, 204, 204)");
-
-  const board = await computed(page, ".ds-board");
-  expect(board?.background).toBe("rgb(250, 250, 250)");
-  expect(board?.borderColor).toBe("rgb(140, 140, 140)");
-  expect(board?.borderWidth).toBe("1px");
-
-  const toolbar = await computed(page, ".ds-toolbar");
-  expect(toolbar?.background).toBe("rgb(38, 38, 38)");
-
-  const gutter = await computed(page, ".ds-gutter");
-  expect(gutter?.background).toBe("rgb(235, 235, 235)");
+  expect(await computed(page, ".ds")).toMatchObject({ background: "rgb(204, 204, 204)" });
+  expect(await computed(page, ".ds-board")).toMatchObject({
+    background: "rgb(32, 33, 36)",
+    borderColor: "rgb(95, 99, 104)",
+    borderWidth: "1px",
+  });
+  expect(await computed(page, ".ds-toolbar")).toMatchObject({ background: "rgb(23, 24, 27)" });
+  expect(await computed(page, ".ds-gutter")).toMatchObject({ background: "rgb(40, 41, 44)" });
 
   const editor = await computed(page, "#ds-editor-mount .cm-editor");
-  expect(editor?.background).toBe("rgb(250, 250, 250)");
-  expect(editor?.color).toBe("rgb(31, 31, 31)");
-  expect(editor?.fontFamily).toContain("Atkinson Hyperlegible");
+  expect(editor).toMatchObject({ background: "rgb(32, 33, 36)", color: "rgb(232, 234, 237)" });
+  expect(editor?.fontFamily).toContain("Roboto");
+  expect(editor?.fontFamily).toContain("Noto Sans JP");
 
-  const saveButton = await computed(page, "#ds-memo-save");
-  expect(saveButton?.background).toBe("rgb(58, 58, 58)");
+  const preview = await computed(page, "#ds-preview-mount");
+  expect(preview).toMatchObject({ background: "rgb(32, 33, 36)", color: "rgb(232, 234, 237)" });
+  expect(preview?.fontFamily).toContain("Roboto");
+  expect(preview?.fontFamily).toContain("Noto Sans JP");
 
-  const activeTab = await computed(page, '.ds-gutter-btn[aria-selected="true"]');
-  expect(activeTab?.background).toBe("rgb(38, 38, 38)");
-  expect(activeTab?.color).toBe("rgb(255, 255, 255)");
+  expect(await computed(page, "#ds-memo-save")).toMatchObject({
+    background: "rgb(40, 41, 44)",
+    color: "rgb(232, 234, 237)",
+  });
+  expect(await computed(page, '.ds-gutter-btn[aria-selected="true"]')).toMatchObject({
+    background: "rgb(232, 234, 237)",
+    color: "rgb(32, 33, 36)",
+  });
 });
 
 test("keeps done as an inverted monochrome accent (BDD-TM-038)", async ({ page }) => {

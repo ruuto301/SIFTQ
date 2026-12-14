@@ -1,5 +1,5 @@
 export const DS_CSS = `
-/* DS page frame: aligned 1360px board on #cccccc page background (v3). */
+/* DS page frame: aligned 1360px board on #cccccc page background with Google Keep dark theme. */
 .ds-page {
   background: #cccccc;
   display: flex;
@@ -16,7 +16,8 @@ export const DS_CSS = `
   height: calc(100dvh - 115px);
   min-height: 320px;
   background: #cccccc;
-  color: #1f1f1f;
+  color: #e8eaed;
+  font-family: Roboto, "Noto Sans JP", "Yu Gothic UI", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 .ds-board {
@@ -27,9 +28,9 @@ export const DS_CSS = `
   flex-direction: column;
   border-radius: 8px;
   overflow: hidden;
-  border: 1px solid #8c8c8c;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-  background: #fafafa;
+  border: 1px solid #5f6368;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24);
+  background: #202124;
 }
 
 .ds-toolbar {
@@ -38,8 +39,9 @@ export const DS_CSS = `
   justify-content: flex-end;
   height: 38px;
   padding: 0 14px;
-  background: #262626;
-  color: #dcdcdc;
+  background: #17181b;
+  border-bottom: 1px solid #3c4043;
+  color: #e8eaed;
   flex-shrink: 0;
 }
 
@@ -51,43 +53,43 @@ export const DS_CSS = `
 
 .ds-memo__status {
   font-size: 12px;
-  color: #dcdcdc;
+  color: #e8eaed;
 }
 
 .ds-memo__status--dirty,
 .ds-memo__status--error {
-  color: #ffffff;
+  color: #e8eaed;
   font-weight: 700;
 }
 
 .ds-memo__status--saving,
 .ds-memo__status--saved {
-  color: #dcdcdc;
+  color: #e8eaed;
   font-weight: 400;
 }
 
 .ds-save-btn {
   height: 26px;
   padding: 0 12px;
-  border: 1px solid #dcdcdc;
+  border: 1px solid #5f6368;
   border-radius: 4px;
-  background: #3a3a3a;
-  color: #ffffff;
+  background: #28292c;
+  color: #e8eaed;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
 }
 
 .ds-save-btn:hover {
-  background: #4e4e4e;
+  background: #3c4043;
 }
 
 .ds-memo__error {
   margin: 0;
   padding: 8px 14px;
-  border-bottom: 1px solid #bdbdbd;
-  background: #ebebeb;
-  color: #1f1f1f;
+  border-bottom: 1px solid #3c4043;
+  background: #28292c;
+  color: #f28b82;
   font-size: 12px;
 }
 
@@ -95,7 +97,7 @@ export const DS_CSS = `
   flex: 1;
   min-height: 0;
   display: flex;
-  background: #fafafa;
+  background: #202124;
 }
 
 .ds-memo__pane {
@@ -105,7 +107,7 @@ export const DS_CSS = `
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-  background: #fafafa;
+  background: #202124;
 }
 
 .ds-memo__pane-inner {
@@ -129,9 +131,9 @@ export const DS_CSS = `
 .ds-gutter {
   width: 30px;
   flex-shrink: 0;
-  background: #ebebeb;
-  border-left: 1px solid #bdbdbd;
-  border-right: 1px solid #bdbdbd;
+  background: #28292c;
+  border-left: 1px solid #3c4043;
+  border-right: 1px solid #3c4043;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -153,7 +155,7 @@ export const DS_CSS = `
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: #303030;
+  color: #e8eaed;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -161,24 +163,24 @@ export const DS_CSS = `
 }
 
 .ds-gutter-btn:hover {
-  background: #dcdcdc;
-  color: #1f1f1f;
+  background: #3c4043;
+  color: #e8eaed;
 }
 
 .ds-gutter-btn.is-active {
-  background: #262626;
-  color: #ffffff;
+  background: #e8eaed;
+  color: #202124;
 }
 
-/* CodeMirror 6 editor surface & BDD-TM-038 monochrome high-contrast syntax. */
+/* CodeMirror 6 editor surface & Google Keep dark syntax. */
 .ds-memo__pane--edit .cm-editor {
   flex: 1;
   min-height: 100%;
-  font-family: "Atkinson Hyperlegible", "Noto Sans JP", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: Roboto, "Noto Sans JP", "Yu Gothic UI", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 15.5px;
   line-height: 1.75;
-  color: #1f1f1f;
-  background: #fafafa;
+  color: #e8eaed;
+  background: #202124;
 }
 
 .ds-memo__pane--edit .cm-editor.cm-focused {
@@ -195,7 +197,7 @@ export const DS_CSS = `
 .ds-memo__pane--edit .cm-content {
   padding: 36px 40px 96px;
   min-height: 100%;
-  caret-color: #111111;
+  caret-color: #e8eaed;
 }
 
 .ds-memo__pane--edit .cm-line {
@@ -206,25 +208,25 @@ export const DS_CSS = `
   font-size: 1.75em;
   font-weight: 700;
   line-height: 1.4;
-  color: #1f1f1f;
+  color: #e8eaed;
 }
 
 .cm-md-h2 {
   font-size: 1.4em;
   font-weight: 700;
   line-height: 1.45;
-  color: #1f1f1f;
+  color: #e8eaed;
 }
 
 .cm-md-h3 {
   font-size: 1.18em;
   font-weight: 700;
   line-height: 1.5;
-  color: #1f1f1f;
+  color: #e8eaed;
 }
 
 .cm-md-mark {
-  color: #595959;
+  color: #9aa0a6;
   font-weight: 400;
 }
 
@@ -238,32 +240,34 @@ export const DS_CSS = `
 
 .cm-md-strike {
   text-decoration: line-through;
-  color: #595959;
+  color: #9aa0a6;
 }
 
 .cm-md-link {
-  color: #1f1f1f;
+  color: #e8eaed;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .cm-md-code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  background: #ebebeb;
+  background: #28292c;
+  color: #e8eaed;
   padding: 1px 4px;
   border-radius: 3px;
   font-size: 0.9em;
 }
 
-/* Preview pane overrides for DS paper surface (Tasks/Ideas .description-preview stays untouched). */
+/* Preview pane overrides for DS Keep dark paper surface (Tasks/Ideas .description-preview stays untouched). */
 .ds-memo__preview {
-  background: #fafafa;
+  background: #202124;
   border: 0;
   border-radius: 0;
   overflow: visible;
+  font-family: Roboto, "Noto Sans JP", "Yu Gothic UI", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 15.5px;
   line-height: 1.75;
-  color: #1f1f1f;
+  color: #e8eaed;
   word-break: break-word;
 }
 
@@ -271,10 +275,10 @@ export const DS_CSS = `
 .ds-memo__preview h2 {
   margin: 1.4em 0 0.7em;
   padding-bottom: 0.3em;
-  border-bottom: 1px solid #bdbdbd;
+  border-bottom: 1px solid #3c4043;
   font-weight: 700;
   line-height: 1.4;
-  color: #1f1f1f;
+  color: #e8eaed;
 }
 
 .ds-memo__preview h1:first-child,
@@ -294,7 +298,7 @@ export const DS_CSS = `
   font-size: 1.18em;
   font-weight: 700;
   line-height: 1.5;
-  color: #1f1f1f;
+  color: #e8eaed;
   margin: 1.1em 0 0.5em;
 }
 
@@ -322,14 +326,39 @@ export const DS_CSS = `
   height: 15px;
   margin: 0 8px 0 0;
   vertical-align: -2px;
-  accent-color: #1f1f1f;
+  accent-color: #e8eaed;
 }
 
 .ds-memo__preview a {
-  color: #1f1f1f;
+  color: #e8eaed;
   text-decoration: underline;
   text-underline-offset: 3px;
   font-weight: 600;
+}
+
+.ds-memo__preview code {
+  background: #28292c;
+  color: #e8eaed;
+}
+
+.ds-memo__preview pre {
+  background: #28292c;
+  color: #e8eaed;
+}
+
+.ds-memo__preview pre code {
+  background: transparent;
+  color: inherit;
+}
+
+.ds-memo__preview blockquote {
+  border-left: 3px solid #5f6368;
+  color: #9aa0a6;
+}
+
+.ds-memo__preview td,
+.ds-memo__preview th {
+  border: 1px solid #3c4043;
 }
 
 @media (max-width: 900px) {
