@@ -188,6 +188,7 @@ test("allows drag-selecting text from right padding near center gutter and botto
   await openMemo(page);
 
   await cmContent(page).fill("Alpha line\nBeta line\nGamma line");
+  await expect(page.locator("#ds-editor-mount .cm-line")).toHaveCount(3);
   const editPane = page.locator("#ds-description-panel-edit");
   const gutter = page.locator(".ds-gutter");
   const firstLine = page.locator("#ds-editor-mount .cm-line").first();
@@ -217,6 +218,8 @@ test("allows drag-selecting text from right padding near center gutter and botto
   const selectionFromRightPadding = await page.evaluate(() => window.getSelection()?.toString() ?? "");
   expect(selectionFromRightPadding).toContain("Alpha line");
   expect(selectionFromRightPadding).toContain("Gamma line");
+
+  await page.evaluate(() => window.getSelection()?.removeAllRanges());
 
   // 2. Drag from bottom padding below text to start of first line
   const bottomPaddingY = editBox.y + editBox.height - 40;
