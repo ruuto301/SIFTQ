@@ -19,6 +19,7 @@ import {
   isIdeaImage,
   isIdeaImagePositionValid,
   isIdeaNote,
+  hasIdeaNoteContent,
   isIdeaTitleValid,
   matchesIdeaDateRange,
   ideaSortParts,
@@ -59,13 +60,20 @@ describe("Ideas note validation", () => {
     expect(isIdeaColor("cyan")).toBe(false);
   });
 
-  it("accepts titles of 1 to 256 code points", () => {
+  it("allows an optional title up to 256 code points", () => {
+    expect(isIdeaTitleValid("")).toBe(true);
     expect(isIdeaTitleValid("a")).toBe(true);
     expect(isIdeaTitleValid("a".repeat(IDEA_TITLE_MAX_CODE_POINTS))).toBe(true);
     expect(isIdeaTitleValid("😀".repeat(IDEA_TITLE_MAX_CODE_POINTS))).toBe(true);
-    expect(isIdeaTitleValid("")).toBe(false);
     expect(isIdeaTitleValid("a".repeat(IDEA_TITLE_MAX_CODE_POINTS + 1))).toBe(false);
     expect(isIdeaTitleValid("😀".repeat(IDEA_TITLE_MAX_CODE_POINTS + 1))).toBe(false);
+  });
+
+  it("requires either a title or a non-blank body", () => {
+    expect(hasIdeaNoteContent("title", "")).toBe(true);
+    expect(hasIdeaNoteContent("", "body")).toBe(true);
+    expect(hasIdeaNoteContent("", "   ")).toBe(false);
+    expect(hasIdeaNoteContent("  ", "")).toBe(false);
   });
 
   it("accepts bodies up to the task description limit", () => {
@@ -91,10 +99,22 @@ describe("Ideas note creation", () => {
     });
   });
 
-  it("rejects an empty title", () => {
+  it("accepts a note with only a body", () => {
+    const created = createIdeaNote({
+      id: "note-1",
+      owner_id: "local",
+      title: "",
+      body: "本文だけ",
+      created_at: "2026-01-01T00:00:00.000Z",
+    });
+
+    expect(created).toEqual({ ok: true, value: noteFixture({ title: "", body: "本文だけ" }) });
+  });
+
+  it("rejects a note without a title or body", () => {
     const created = createIdeaNote({ id: "note-1", owner_id: "local", title: "", created_at: "2026-01-01T00:00:00.000Z" });
 
-    expect(created).toEqual({ ok: false, error: { code: "INVALID_TITLE" } });
+    expect(created).toEqual({ ok: false, error: { code: "INVALID_INPUT" } });
   });
 });
 

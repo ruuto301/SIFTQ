@@ -38,7 +38,10 @@ test("shows Markdown syntax as plain text and previews only images (BDD-TM-062)"
   });
   await page.goto("/ideas");
   const card = page.locator(".idea-card").filter({ hasText: "見出し" }).first();
-  await card.locator(".idea-card__title").click();
+  await card.hover();
+  await card.hover();
+  await card.locator("[data-idea-card-more] summary").click();
+  await card.locator("[data-idea-detail-open]").click();
   const detail = page.locator("[data-idea-detail-dialog]");
   const editor = detail.locator("[data-idea-body-editor]");
   await expect(editor).toBeVisible();
@@ -66,12 +69,15 @@ test("edits the Ideas body without a tab switch and shows images inline (BDD-TM-
   await pasteInto(page, "[data-idea-composer] [data-idea-body-editor]");
   await expect(composerValue).toHaveValue(/pending-/);
 
-  await Promise.all([page.waitForEvent("load"), composer.locator("[data-idea-composer-save]").click()]);
+  await composer.locator("[data-idea-composer-save]").click();
   const card = page.locator(".idea-card").filter({ hasText: title });
   await expect(card).toHaveCount(1);
   await expect(card.locator(".idea-card__image")).toHaveCount(1);
 
-  await card.locator(".idea-card__title").click();
+  await card.hover();
+  await card.hover();
+  await card.locator("[data-idea-card-more] summary").click();
+  await card.locator("[data-idea-detail-open]").click();
   const detail = page.locator("[data-idea-detail-dialog]");
   await expect(detail).toBeVisible();
   await expect(detail.getByRole("tab")).toHaveCount(0);

@@ -2,15 +2,15 @@ import { expect, test } from "./fixtures";
 import { signIn } from "./task-helpers";
 import type { Page } from "@playwright/test";
 
-/**
- * Ideas saves through the API and then reloads the page itself.
- * Waiting for that reload keeps the next click from racing with the navigation.
- */
-async function actAndWaitForReload(page: Page, action: () => Promise<void>) {
-  await Promise.all([page.waitForEvent("load"), action()]);
+async function openDetail(page: Page, title: string) {
+  const card = page.locator(".idea-card").filter({ hasText: title });
+  await card.hover();
+  await card.locator("[data-idea-card-more] summary").click();
+  await card.locator("[data-idea-detail-open]").click();
+  await expect(page.locator("[data-idea-detail-dialog]")).toBeVisible();
 }
 
-test("creates, pins, searches, bulk recolors, and deletes an Ideas note", async ({ page }) => {
+test("creates, pins, searches, and deletes an Ideas note without reloading the page", async ({ page }) => {
   await signIn(page);
   await page.goto("/ideas");
   await expect(page.getByRole("heading", { name: "Ideas", exact: true })).toBeVisible();
@@ -20,7 +20,7 @@ test("creates, pins, searches, bulk recolors, and deletes an Ideas note", async 
   await page.locator("[data-idea-composer]").getByLabel("メモのタイトル").fill(title);
   await page.locator("[data-idea-composer]").getByLabel("メモの本文").fill("e2e body");
   await page.locator('[data-idea-composer-color="blue"]').click();
-  await actAndWaitForReload(page, () => page.locator("[data-idea-composer-save]").click());
+  await page.locator("[data-idea-composer-save]").click();
 
   const card = page.locator(".idea-card").filter({ hasText: title });
   await expect(card).toHaveCount(1);
@@ -28,25 +28,24 @@ test("creates, pins, searches, bulk recolors, and deletes an Ideas note", async 
   await expect(card.locator(".idea-card__body")).toHaveText("e2e body");
 
   await card.hover();
-  await actAndWaitForReload(page, () => card.locator("[data-idea-pin]").click());
+  await card.locator("[data-idea-pin]").click();
   await expect(page.locator(".idea-card").filter({ hasText: title })).toHaveAttribute("data-idea-pinned", "true");
 
   await page.getByLabel("メモを検索").fill(title);
-  await page.getByLabel("メモを検索").press("Enter");
   await expect(page).toHaveURL(/[?&]q=/);
   await expect(page.locator(".idea-card")).toHaveCount(1);
   await expect(page.locator(".idea-card").filter({ hasText: title })).toBeVisible();
 
   await page.goto("/ideas");
-  await page.locator(".idea-card").filter({ hasText: title }).click();
+  await openDetail(page, title);
   await page.locator(".idea-detail__more summary").click();
   await page.locator("[data-idea-detail-delete]").click();
   await expect(page.locator(".matrix-modal")).toContainText("このメモを削除しますか？");
-  await actAndWaitForReload(page, () => page.locator(".matrix-modal-button--danger").click());
+  await page.locator(".matrix-modal-button--danger").click();
   await expect(page.locator(".idea-card").filter({ hasText: title })).toHaveCount(0);
 });
 
-test("uses the real note colors in the palette and keeps the card actions minimal (BDD-TM-054)", async ({ page }) => {
+test("uses the real note colors in the palette and shows the hover action bar (BDD-TM-054)", async ({ page }) => {
   await signIn(page);
   await page.goto("/ideas");
 
@@ -91,61 +90,73 @@ test("uses the real note colors in the palette and keeps the card actions minima
 
   expect(swatches).toEqual(cardColors);
 
-  // カードの操作はピンのみで、ピン中は常時表示される。
   await page.locator("[data-idea-composer-trigger]").click();
-  const title = `Ideas pin ${Date.now()}`;
+  const title = `Ideas actions ${Date.now()}`;
   await page.locator("[data-idea-composer]").getByLabel("メモのタイトル").fill(title);
-  await actAndWaitForReload(page, () => page.locator("[data-idea-composer-save]").click());
+  await page.locator("[data-idea-composer-save]").click();
 
   const card = page.locator(".idea-card").filter({ hasText: title });
+  await expect(card).toHaveCount(1);
   await expect(card.locator("[data-idea-pin]")).toHaveCount(1);
-  await expect(card.locator("[data-idea-delete]")).toHaveCount(0);
-  await expect(card.locator("[data-idea-preview-fetch]")).toHaveCount(0);
-  await expect(card.locator(".idea-card__pin-badge")).toHaveCount(0);
+  await expect(card.locator("[data-idea-palette]")).toHaveCount(1);
+  await expect(card.locator("[data-idea-card-trash]")).toHaveCount(1);
+  await expect(card.locator("[data-idea-card-more]")).toHaveCount(1);
   await expect(card.locator(".idea-card__actions")).toBeHidden();
 
   await card.hover();
-  await actAndWaitForReload(page, () => card.locator("[data-idea-pin]").click());
-  await expect(page.locator(".idea-card").filter({ hasText: title }).locator(".idea-card__actions")).toBeVisible();
+  await expect(card.locator(".idea-card__actions")).toBeVisible();
+  await card.locator("[data-idea-palette]").click();
+  await card.locator('[data-idea-card-color="red"]').click();
+  await expect(card).toHaveAttribute("data-idea-color", "red");
 });
 
-test("keeps the detail bar minimal and auto-fetches a missing preview (BDD-TM-054)", async ({ page }) => {
+test("keeps the detail bar minimal and previews a saved link on the card (BDD-TM-054)", async ({ page }) => {
   await signIn(page);
   await page.goto("/ideas");
 
   const title = `Ideas preview ${Date.now()}`;
-  await page.locator("[data-idea-composer-trigger]").click();
-  await page.locator("[data-idea-composer]").getByLabel("メモのタイトル").fill(title);
-  await page.locator("[data-idea-composer]").getByLabel("メモの本文").fill("https://example.com/article");
-  await actAndWaitForReload(page, () => page.locator("[data-idea-composer-save]").click());
-
-  const card = page.locator(".idea-card").filter({ hasText: title });
-  await expect(card.locator("[data-idea-preview]")).toHaveCount(0);
-
-  await page.route("**/api/ideas/notes/*/preview", (route) =>
-    route.fulfill({
+  await page.route("**/api/ideas/notes/*/preview", async (route) => {
+    const url = new URL(route.request().url());
+    const parts = url.pathname.split("/");
+    const id = decodeURIComponent(parts[4] ?? "");
+    const now = new Date().toISOString();
+    await route.fulfill({
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({
-        id: "stub",
+        id,
+        owner_id: "local",
         title,
         body: "https://example.com/article",
+        color: "default",
+        pinned: false,
+        created_at: now,
+        updated_at: now,
+        archived_at: null,
+        deleted_at: null,
         preview_title: "Example post",
         preview_description: "説明",
+        preview_domain: "example.com",
         preview_image: null,
+        preview_fetched_at: now,
       }),
-    }),
-  );
+    });
+  });
 
-  await card.click();
+  await page.locator("[data-idea-composer-trigger]").click();
+  await page.locator("[data-idea-composer]").getByLabel("メモのタイトル").fill(title);
+  await page.locator("[data-idea-composer]").getByLabel("メモの本文").fill("https://example.com/article");
+  await page.locator("[data-idea-composer-save]").click();
+
+  const card = page.locator(".idea-card").filter({ hasText: title });
+  await expect(card.locator("[data-idea-preview]")).toContainText("Example post");
+  await expect(page.locator("[data-idea-detail-dialog]")).toBeHidden();
+
+  await openDetail(page, title);
   const bar = page.locator(".idea-detail__bar");
   await expect(bar.locator("[data-idea-detail-close]")).toBeVisible();
   await expect(bar.locator("[data-idea-detail-palette]")).toBeVisible();
   await expect(bar.locator("[data-idea-detail-archive]")).toBeHidden();
   await bar.locator("summary").click();
   await expect(bar.locator("[data-idea-detail-archive]")).toBeVisible();
-
-  await expect(page.locator(".idea-card").filter({ hasText: title }).locator("[data-idea-preview]")).toContainText(
-    "Example post",
-  );
 });

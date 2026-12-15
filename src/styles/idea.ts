@@ -23,7 +23,31 @@ export const IDEA_CSS = `
 .idea-sidebar {
   align-self: start;
   display: grid;
-  gap: 16px;
+  gap: 12px;
+}
+
+.idea-sidebar__head {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+}
+
+.idea-sidebar__close {
+  background: transparent;
+  border: 0;
+  color: #303030;
+  cursor: pointer;
+  display: none;
+  font: inherit;
+  font-size: 20px;
+  padding: 4px 8px;
+}
+
+.idea-sidebar__backdrop {
+  background: rgb(32 33 36 / 45%);
+  inset: 0;
+  position: fixed;
+  z-index: 70;
 }
 
 .idea-filters {
@@ -122,6 +146,19 @@ export const IDEA_CSS = `
   align-items: center;
   display: flex;
   gap: 12px;
+}
+
+.idea-toolbar__menu {
+  background: #e4e4e4;
+  border: 2px solid #1f1f1f;
+  border-radius: 8px;
+  color: #303030;
+  cursor: pointer;
+  display: none;
+  font: inherit;
+  font-size: 18px;
+  height: 38px;
+  padding: 0 10px;
 }
 
 .idea-search {
@@ -344,12 +381,13 @@ export const IDEA_CSS = `
   background: #473851;
 }
 
-/* 入る分だけ並べ、余れば次の行へ折り返す（最大幅 1400px の中で 4 列前後になる）。 */
+/* 列ごとに高さを詰めるメイソンリー。列の配置は idea-scripts.ts が計算する。 */
 .idea-grid {
-  align-items: start;
-  display: grid;
-  gap: 16px;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+  position: relative;
+  width: 100%;
 }
 
 .idea-card {
@@ -357,8 +395,12 @@ export const IDEA_CSS = `
   border: 2px solid #1f1f1f;
   border-radius: 8px;
   box-shadow: 0 1px 3px rgb(0 0 0 / 8%);
-  padding: 12px 14px;
-  position: relative;
+  display: inline-block;
+  margin: 0;
+  padding: 38px 14px 12px;
+  position: absolute;
+  vertical-align: top;
+  width: 220px;
 }
 
 .idea-card.is-selected {
@@ -366,25 +408,73 @@ export const IDEA_CSS = `
   box-shadow: inset 4px 0 0 #1f1f1f, 0 1px 3px rgb(0 0 0 / 8%);
 }
 
-.idea-card__actions {
+.idea-card__select-wrap {
+  align-items: center;
   display: flex;
-  gap: 4px;
+  height: 28px;
+  justify-content: center;
+  left: 4px;
+  position: absolute;
+  top: 4px;
+  visibility: hidden;
+  width: 28px;
+  z-index: 3;
+}
+
+.idea-card__select {
+  accent-color: #1f1f1f;
+  cursor: pointer;
+  height: 18px;
+  width: 18px;
+}
+
+.idea-card__actions {
+  align-items: center;
+  display: flex;
+  gap: 2px;
   justify-content: flex-end;
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  visibility: hidden;
+  z-index: 4;
+}
+
+.idea-card__action {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  color: #eeeae0d9;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 13px;
+  height: 28px;
+  justify-content: center;
+  line-height: 1;
+  list-style: none;
+  padding: 0;
+  width: 28px;
+}
+
+.idea-card__action:hover,
+.idea-card__action:focus-visible {
+  background: #ffffff1f;
+}
+
+.idea-card__action::-webkit-details-marker {
+  display: none;
 }
 
 .idea-card__pin {
   background: transparent;
   border: 0;
-  border-radius: 4px;
+  border-radius: 50%;
   color: #eeeae0;
   cursor: pointer;
   font: inherit;
-  padding: 2px 6px;
-}
-
-.idea-card__pin:hover,
-.idea-card__pin:focus-visible {
-  background: #ffffff1f;
+  padding: 0;
 }
 
 .idea-card__pin svg {
@@ -403,8 +493,11 @@ export const IDEA_CSS = `
 .idea-card__title {
   font-size: 16px;
   line-height: 1.4;
-  margin: 8px 0 0;
+  margin: 0;
+  min-height: 1.4em;
+  outline: 0;
   overflow-wrap: anywhere;
+  padding-right: 8px;
 }
 
 .idea-card__body {
@@ -412,9 +505,25 @@ export const IDEA_CSS = `
   font-size: 14px;
   line-height: 1.55;
   margin: 8px 0 0;
-  max-height: 336px;
-  overflow: hidden;
+  min-height: 1.55em;
+  outline: 0;
+  padding-right: 4px;
   white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.idea-card__title:empty::before,
+.idea-card__body:empty::before {
+  color: #eeeae080;
+  content: attr(data-placeholder);
+  pointer-events: none;
+}
+
+.idea-card__title:focus,
+.idea-card__body:focus {
+  background: #ffffff0d;
+  box-shadow: 0 0 0 2px #ffffff33;
+  border-radius: 4px;
 }
 
 /* 本文に貼り付けた画像はカード幅に収め、角を丸める。 */
@@ -640,22 +749,26 @@ export const IDEA_CSS = `
 .idea-card--blue { background: #2c4059; }
 .idea-card--purple { background: #473851; }
 
-/* Keep: カードの操作はホバー/フォーカスで出し、ピン中は常に出す */
-.idea-card__actions {
-  position: absolute;
-  right: 8px;
-  top: 8px;
-  visibility: hidden;
-}
-
+/* Keep: カードの操作はホバー/フォーカス/タッチ/選択中に出す */
 .idea-card[data-idea-pinned="true"] .idea-card__actions,
 .idea-card:hover .idea-card__actions,
-.idea-card:focus-within .idea-card__actions {
+.idea-card:focus-within .idea-card__actions,
+.idea-card.is-selected .idea-card__actions {
+  visibility: visible;
+}
+
+.idea-card:hover .idea-card__select-wrap,
+.idea-card:focus-within .idea-card__select-wrap,
+.idea-card.is-selected .idea-card__select-wrap,
+.page--idea.is-selecting .idea-card__select-wrap {
   visibility: visible;
 }
 
 @media (hover: none) {
-  .idea-card__actions { visibility: visible; }
+  .idea-card__actions,
+  .idea-card__select-wrap {
+    visibility: visible;
+  }
 }
 
 /* 検索欄の右に置く絞り込みメニュー */
@@ -1177,5 +1290,224 @@ export const IDEA_CSS = `
 
 .idea-detail__text.idea-body-editor__surface {
   min-height: 32px;
+}
+
+
+.idea-card__palette {
+  background: #ffffff;
+  border: 1px solid #d8dde3;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 28%);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px;
+  position: absolute;
+  right: 8px;
+  top: 38px;
+  width: 206px;
+  z-index: 12;
+}
+
+.idea-card__more {
+  position: relative;
+}
+
+.idea-card__more-menu {
+  background: #ffffff;
+  border-radius: 6px;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 30%);
+  color: #1b1f24;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  position: absolute;
+  right: 0;
+  top: 30px;
+  width: 140px;
+  z-index: 14;
+}
+
+.idea-card__more-menu button {
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  padding: 6px 8px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.idea-card__more-menu button:hover {
+  background: #f1f3f4;
+}
+
+.idea-chips {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.idea-chip {
+  align-items: center;
+  background: #d8d8d8;
+  border: 2px solid #1f1f1f;
+  border-radius: 999px;
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+  padding: 6px 10px;
+}
+
+.idea-chip--date,
+.idea-chip--sort,
+.idea-chip--saved {
+  border-radius: 10px;
+  flex-wrap: wrap;
+}
+
+.idea-chip__label {
+  color: #303030;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.idea-chip .idea-color-filters {
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+
+.idea-chip .idea-dates,
+.idea-chip .idea-sort,
+.idea-chip .idea-saved {
+  gap: 4px;
+}
+
+.idea-chip .idea-sidebar__title {
+  display: none;
+}
+
+.idea-bulk-bar {
+  align-items: center;
+  background: #262626;
+  border: 2px solid #dcdcdc;
+  border-radius: 999px;
+  bottom: 16px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 30%);
+  color: #dcdcdc;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  left: 50%;
+  max-width: calc(100vw - 24px);
+  padding: 8px 14px;
+  position: fixed;
+  transform: translateX(-50%);
+  z-index: 95;
+}
+
+.idea-bulk-bar .button {
+  background: transparent;
+  border-color: #dcdcdc;
+  color: #dcdcdc;
+}
+
+.idea-bulk-bar__count {
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.idea-bulk-bar__colors {
+  display: flex;
+  gap: 4px;
+}
+
+.idea-snackbar {
+  align-items: center;
+  background: #262626;
+  border: 2px solid #dcdcdc;
+  border-radius: 8px;
+  bottom: 16px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 30%);
+  color: #dcdcdc;
+  display: flex;
+  gap: 14px;
+  left: 50%;
+  max-width: calc(100vw - 24px);
+  padding: 10px 16px;
+  position: fixed;
+  transform: translateX(-50%);
+  z-index: 96;
+}
+
+.idea-snackbar button {
+  background: transparent;
+  border: 0;
+  color: #a3caff;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  padding: 0;
+  text-decoration: underline;
+  white-space: nowrap;
+}
+
+@media (width < 60rem) {
+  .idea-sidebar {
+    background: #d8d8d8;
+    border-right: 2px solid #1f1f1f;
+    bottom: 0;
+    left: 0;
+    max-width: min(280px, 86vw);
+    overflow-y: auto;
+    padding: 16px;
+    position: fixed;
+    top: 0;
+    transform: translateX(-100%);
+    transition: transform 0.18s ease;
+    width: 280px;
+    z-index: 80;
+  }
+
+  .page--idea.is-sidebar-open .idea-sidebar {
+    transform: translateX(0);
+  }
+
+  .idea-sidebar__head {
+    display: flex;
+  }
+
+  .idea-sidebar__close,
+  .idea-toolbar__menu {
+    display: inline-flex;
+  }
+
+  .idea-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: thin;
+  }
+
+  .idea-chip {
+    max-width: 86vw;
+  }
+
+  .idea-search input[type="search"] {
+    min-width: 0;
+  }
+
+  .idea-snackbar {
+    bottom: 72px;
+  }
 }
 `;

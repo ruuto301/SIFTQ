@@ -87,7 +87,9 @@ test("previews a dropped HTML file in a sandboxed iframe without running scripts
   await signIn(page);
   const title = `Ideas html drop ${Date.now()}`;
   const card = await createIdea(page, title);
-  await card.locator(".idea-card__title").click();
+  await card.hover();
+  await card.locator("[data-idea-card-more] summary").click();
+  await card.locator("[data-idea-detail-open]").click();
   await expect(page.locator("[data-idea-detail]")).toBeVisible();
 
   const transfer = await dataTransferOfFiles(page, [

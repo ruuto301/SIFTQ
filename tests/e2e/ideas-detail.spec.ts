@@ -8,13 +8,15 @@ async function createNote(page: Page, title: string, body: string) {
   const composer = page.locator("[data-idea-composer]");
   await composer.getByLabel("メモのタイトル").fill(title);
   await composer.getByLabel("メモの本文").fill(body);
-  // The save reloads the page; wait for it before touching the card.
-  await Promise.all([page.waitForEvent("load"), page.locator("[data-idea-composer-save]").click()]);
+  await page.locator("[data-idea-composer-save]").click();
   await expect(page.locator(".idea-card").filter({ hasText: title })).toHaveCount(1);
 }
 
 async function openDetail(page: Page, title: string) {
-  await page.locator(".idea-card").filter({ hasText: title }).locator(".idea-card__title").click();
+  const card = page.locator(".idea-card").filter({ hasText: title });
+  await card.hover();
+  await card.locator("[data-idea-card-more] summary").click();
+  await card.locator("[data-idea-detail-open]").click();
   const dialog = page.locator("[data-idea-detail-dialog]");
   await expect(dialog).toBeVisible();
   return dialog;
