@@ -1,4 +1,4 @@
-import { TASK_DESCRIPTION_MAX_CODE_POINTS, TASK_TITLE_MAX_CODE_POINTS, err, isTaskDescriptionValid, isTaskTitleValid, ok } from "./task";
+import { TASK_DESCRIPTION_MAX_CODE_POINTS, TASK_TITLE_MAX_CODE_POINTS, err, isTaskDescriptionValid, ok } from "./task";
 import type { Result } from "./task";
 
 export const IDEA_COLORS = ["default", "red", "orange", "yellow", "green", "blue", "purple"] as const;
@@ -223,8 +223,14 @@ export function createIdeaImage(input: CreateIdeaImageInput): Result<IdeaImage, 
   return ok(input);
 }
 
+/** Ideas のタイトルは任意。長さの上限だけを検証する。 */
 export function isIdeaTitleValid(title: string): boolean {
-  return isTaskTitleValid(title);
+  const length = Array.from(title).length;
+  return length <= IDEA_TITLE_MAX_CODE_POINTS;
+}
+
+export function hasIdeaNoteContent(title: string, body: string): boolean {
+  return title.trim() !== "" || body.trim() !== "";
 }
 
 export function isIdeaBodyValid(body: string): boolean {
@@ -401,6 +407,7 @@ export function createIdeaNote(input: CreateIdeaNoteInput): Result<IdeaNote, Ide
   if (!isIdeaTitleValid(input.title)) return err({ code: "INVALID_TITLE" });
   const body = input.body ?? "";
   if (!isIdeaBodyValid(body)) return err({ code: "INVALID_BODY" });
+  if (!hasIdeaNoteContent(input.title, body)) return err({ code: "INVALID_INPUT" });
   return ok({
     id: input.id,
     owner_id: input.owner_id,

@@ -19,7 +19,8 @@ describe("Ideas browser script", () => {
     expect(IDEA_SCRIPT).toContain("data-idea-detail");
     expect(IDEA_SCRIPT).toContain("ideaDetailOpen");
     expect(IDEA_SCRIPT).toContain('ideaApi("/api/ideas/notes/" + encodeURIComponent(id), { method: "PATCH"');
-    expect(IDEA_SCRIPT).toContain("setTimeout(function () { ideaDetailSave(root); }, 400)");
+    expect(IDEA_SCRIPT).toContain("ideaDetailSave(root);");
+    expect(IDEA_SCRIPT).toContain("}, 400)");
   });
 
   it("keeps the composer scroll position while the body grows", () => {
@@ -44,15 +45,59 @@ describe("Ideas browser script", () => {
     expect(IDEA_SCRIPT).toContain("ideaCardPreviewNode");
   });
 
-  it("drops the card controls that moved or disappeared", () => {
-    // The card only keeps the pin button; delete and preview fetch are gone.
-    expect(IDEA_SCRIPT).not.toContain("data-idea-preview-fetch");
-    expect(IDEA_SCRIPT).not.toContain("data-idea-delete");
-    // The unused snackbar is gone entirely.
-    expect(IDEA_SCRIPT).not.toContain("data-idea-snackbar");
+  it("uses non-reload card actions and keeps preview fetching on save", () => {
+    expect(IDEA_SCRIPT).toContain("function ideaSetPinned(card)");
+    expect(IDEA_SCRIPT).toContain("function ideaSetCardColor(card, color)");
+    expect(IDEA_SCRIPT).toContain("function ideaCardRequestPreview(card, force)");
+    expect(IDEA_SCRIPT).toContain("data-idea-card-trash");
+    expect(IDEA_SCRIPT).toContain("data-idea-card-purge");
+    expect(IDEA_SCRIPT).toContain("data-idea-palette");
   });
 });
 
+describe("Ideas Keep UX browser script", () => {
+  it("autosaves the composer after 800ms and inserts the card without a reload", () => {
+    expect(IDEA_SCRIPT).toContain("function ideaComposerScheduleSave(composer)");
+    expect(IDEA_SCRIPT).toContain("}, 800)");
+    expect(IDEA_SCRIPT).toContain("function ideaPrependCard(card)");
+    expect(IDEA_SCRIPT).toContain("function ideaCardNode(note, attachments, images)");
+    expect(IDEA_SCRIPT).toContain("resetIdeaComposer(composer);");
+    expect(IDEA_SCRIPT).not.toContain('window.location.assign("/ideas")');
+  });
+
+  it("edits card title and body inline with a 400ms debounce", () => {
+    expect(IDEA_SCRIPT).toContain("function ideaSaveInlineTitle(card)");
+    expect(IDEA_SCRIPT).toContain("function ideaSaveInlineBody(card)");
+    expect(IDEA_SCRIPT).toContain("}, 400)");
+    expect(IDEA_SCRIPT).toContain("[data-idea-inline-title]");
+    expect(IDEA_SCRIPT).toContain("[data-idea-inline-body]");
+  });
+
+  it("trashes immediately with a 5 second undo snackbar", () => {
+    expect(IDEA_SCRIPT).toContain("function ideaTrashCards(cards)");
+    expect(IDEA_SCRIPT).toContain("action: \"restore\"");
+    expect(IDEA_SCRIPT).toContain("}, 5000)");
+    expect(IDEA_SCRIPT).toContain("[data-idea-snackbar-undo]");
+  });
+
+  it("searches without a full navigation and keeps the query in the URL", () => {
+    expect(IDEA_SCRIPT).toContain("function initializeIdeaSearch(page)");
+    expect(IDEA_SCRIPT).toContain("history.replaceState(null, \"\", url)");
+    expect(IDEA_SCRIPT).toContain("HX-Request");
+    expect(IDEA_SCRIPT).toContain("}, 200)");
+  });
+
+  it("supports multi-select bulk actions, keyboard shortcuts and a focus trap", () => {
+    expect(IDEA_SCRIPT).toContain("[data-idea-bulk-bar]");
+    expect(IDEA_SCRIPT).toContain("data-idea-bulk-color");
+    expect(IDEA_SCRIPT).toContain("[data-idea-select]");
+    expect(IDEA_SCRIPT).toContain("initializeIdeaKeyboard(page)");
+    expect(IDEA_SCRIPT).toContain("event.key === \"/\"");
+    expect(IDEA_SCRIPT).toContain("event.key === \"n\"");
+    expect(IDEA_SCRIPT).toContain("ideaDetailFocusable(root)");
+  });
+
+});
 describe("Ideas image paste script", () => {
   it("deduplicates clipboard files by name, size, type, and lastModified", () => {
     expect(IDEA_SCRIPT).toContain("function ideaFileFingerprint(file)");
@@ -88,7 +133,7 @@ describe("Ideas image paste script", () => {
 
   it("uploads composer images after the note exists and patches the replaced body", () => {
     expect(IDEA_SCRIPT).toContain("function ideaUploadComposerInline(composer, noteId)");
-    expect(IDEA_SCRIPT).toContain("ideaUploadComposerInline(composer, note.id)");
+    expect(IDEA_SCRIPT).toContain("ideaUploadComposerInline(composer, noteId)");
     expect(IDEA_SCRIPT).toContain('method: "PATCH",');
     expect(IDEA_SCRIPT).toContain("body: JSON.stringify({ body: field.value })");
   });
@@ -97,6 +142,6 @@ describe("Ideas image paste script", () => {
     expect(IDEA_SCRIPT).toContain("function ideaBodySegments(body)");
     expect(IDEA_SCRIPT).toContain("function ideaCardBodyNode(body)");
     expect(IDEA_SCRIPT).toContain('image.className = "idea-card__image"');
-    expect(IDEA_SCRIPT).toContain("card.replaceChild(ideaCardBodyNode(note.body), body)");
+    expect(IDEA_SCRIPT).toContain("parentNode.replaceChild(ideaCardBodyNode(note.body)");
   });
 });

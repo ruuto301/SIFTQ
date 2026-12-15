@@ -60,13 +60,21 @@ async function createIdea(page: Page, title: string, body: string): Promise<void
   }, { title, body });
 }
 
+async function openDetail(page: Page, title: string): Promise<void> {
+  const card = page.locator(".idea-card").filter({ hasText: title });
+  await card.hover();
+  await card.locator("[data-idea-card-more] summary").click();
+  await card.locator("[data-idea-detail-open]").click();
+  await expect(page.locator("[data-idea-detail-dialog]")).toBeVisible();
+}
+
 test("inserts a pasted screenshot at the caret of the idea detail body (BDD-TM-058)", async ({ page }) => {
   await signIn(page);
   const title = `detail paste ${Date.now()}`;
   await createIdea(page, title, "前後");
   await page.goto("/ideas");
 
-  await page.locator(".idea-card").filter({ hasText: title }).locator(".idea-card__title").click();
+  await openDetail(page, title);
   const dialog = page.locator("[data-idea-detail-dialog]");
   const body = dialog.locator("[data-idea-detail-body]");
   const editor = dialog.locator("[data-idea-body-editor]");
@@ -121,7 +129,7 @@ test("inserts one image when the clipboard holds the same screenshot twice (BDD-
   await createIdea(page, title, "本文");
   await page.goto("/ideas");
 
-  await page.locator(".idea-card").filter({ hasText: title }).locator(".idea-card__title").click();
+  await openDetail(page, title);
   const body = page.locator("[data-idea-detail-body]");
   await expect(page.locator("[data-idea-detail-dialog] [data-idea-body-editor]")).toBeVisible();
 
@@ -139,7 +147,7 @@ test("drops a pasted non-image file on the attachment list (BDD-TM-058)", async 
   await createIdea(page, title, "本文");
   await page.goto("/ideas");
 
-  await page.locator(".idea-card").filter({ hasText: title }).locator(".idea-card__title").click();
+  await openDetail(page, title);
   const dialog = page.locator("[data-idea-detail-dialog]");
   await expect(dialog.locator("[data-idea-body-editor]")).toBeVisible();
 

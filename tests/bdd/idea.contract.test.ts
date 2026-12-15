@@ -78,9 +78,17 @@ describe("Ideas notes API", () => {
 
   it("rejects invalid input", async () => {
     expect((await jsonRequest("/api/ideas/notes", "POST", { title: "" })).status).toBe(400);
+    expect((await jsonRequest("/api/ideas/notes", "POST", { title: "", body: "   " })).status).toBe(400);
     expect((await jsonRequest("/api/ideas/notes", "POST", { title: "ok", color: "cyan" })).status).toBe(400);
     expect((await jsonRequest("/api/ideas/notes/missing", "PATCH", { title: "x" })).status).toBe(404);
     expect((await request("/api/ideas/notes?filter=unknown")).status).toBe(400);
+  });
+
+  it("accepts a note with only a body", async () => {
+    const response = await jsonRequest("/api/ideas/notes", "POST", { title: "", body: "本文だけのメモ" });
+
+    expect(response.status).toBe(201);
+    expect(await readNote(response)).toEqual(expect.objectContaining({ title: "", body: "本文だけのメモ" }));
   });
 
   it("filters by pin state, color, and text", async () => {
@@ -457,16 +465,33 @@ describe("Ideas link preview API", () => {
 });
 
 describe("Ideas phase 3 screen controls", () => {
-  it("keeps the date range, sort and saved search inside the filter menu", async () => {
+  it("shows the color, date, sort and saved search chips under the toolbar", async () => {
     const html = await (await request("/ideas")).text();
 
-    expect(html).toContain("data-idea-filter-menu");
+    expect(html).toContain("data-idea-chips");
+    expect(html).not.toContain("data-idea-filter-menu");
+    expect(html).not.toContain("data-idea-menu");
     expect(html).toContain("data-idea-date-form");
     expect(html).toContain("data-idea-date-kind");
     expect(html).toContain("data-idea-sort-field");
     expect(html).toContain("data-idea-saved-searches");
+    expect(html).toContain('href="/ideas?filter=pinned"');
+    expect(html).toContain('href="/ideas?filter=unpinned"');
     expect(html).not.toContain("data-idea-theme");
     expect(html).toContain('data-idea-sort="updated:desc"');
+  });
+
+  it("renders inline editing, card actions and preview state on each card", async () => {
+    const note = await createNote("カード操作", "https://example.com/article", "blue");
+    const html = await (await request("/ideas")).text();
+
+    expect(html).toContain(`data-idea-id="${note.id}"`);
+    expect(html).toContain("data-idea-inline-title");
+    expect(html).toContain("data-idea-inline-body");
+    expect(html).toContain("data-idea-palette");
+    expect(html).toContain("data-idea-card-trash");
+    expect(html).toContain("data-idea-detail-open");
+    expect(html).toContain("data-idea-sidebar-toggle");
   });
 
   it("shows the active date range with its clear control", async () => {
@@ -554,15 +579,18 @@ describe("Ideas detail dialog (BDD-TM-044)", () => {
   });
 });
 
-describe("Ideas toolbar without bulk selection (BDD-TM-045)", () => {
-  it("renders no selection toggle or card checkboxes", async () => {
-    const note = await createNote("選択なし", "", "default");
+describe("Ideas multi-select and bulk actions (BDD-TM-045)", () => {
+  it("renders card checkboxes and the bulk action bar", async () => {
+    const note = await createNote("選択あり", "", "default");
     const html = await (await request("/ideas")).text();
 
     expect(html).toContain(`data-idea-id="${note.id}"`);
-    expect(html).not.toContain("data-idea-selection-toggle");
-    expect(html).not.toContain("data-idea-select=");
-    expect(html).not.toContain("data-idea-bulk-bar");
+    expect(html).toContain("data-idea-select");
+    expect(html).toContain("data-idea-bulk-bar");
+    expect(html).toContain("data-idea-bulk-trash");
+    expect(html).toContain("data-idea-bulk-pin");
+    expect(html).toContain("data-idea-bulk-color=");
+    expect(html).toContain("data-idea-snackbar");
   });
 });
 
@@ -590,11 +618,12 @@ describe("Ideas without labels (BDD-TM-047)", () => {
 });
 
 describe("Ideas maximum width (BDD-TM-050)", () => {
-  it("caps the page width and wraps the cards", async () => {
+  it("keeps the page width capped and packs cards in masonry columns", async () => {
     const css = await (await request("/styles.css")).text();
 
     expect(css).toMatch(/\.page--idea\s*\{[^}]*max-width: 1400px/);
-    expect(css).toMatch(/\.idea-grid\s*\{[^}]*grid-template-columns: repeat\(auto-fill, minmax\(220px, 1fr\)\)/);
+    expect(css).toMatch(/\.idea-grid\s*\{[^}]*position: relative/);
+    expect(css).not.toMatch(/\.idea-card__body\s*\{[^}]*max-height: 336px/);
     expect(css).not.toContain("columns: 3;");
     expect(css).not.toContain("columns: 4;");
   });

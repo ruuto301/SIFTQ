@@ -8,6 +8,7 @@ import {
   isIdeaDateKind,
   isIdeaFilter,
   isIdeaRecord,
+  hasIdeaNoteContent,
   isIdeaTitleValid,
   parseIdeaIdList,
   parseIdeaNotePatch,
@@ -137,6 +138,7 @@ async function createIdeaNoteAtBoundary(c: Context<AppEnv>, repository: Reposito
   const noteBody = typeof body["body"] === "string" ? body["body"] : "";
   if (!isIdeaTitleValid(title)) return problem(c, 400, "INVALID_TITLE");
   if (!isIdeaBodyValid(noteBody)) return problem(c, 400, "INVALID_BODY");
+  if (!hasIdeaNoteContent(title, noteBody)) return problem(c, 400, "INVALID_INPUT");
   const color = body["color"];
   if (color !== undefined && !isIdeaColor(color)) return problem(c, 400, "INVALID_COLOR");
   const pinned = body["pinned"];
@@ -163,7 +165,9 @@ async function patchIdeaNote(c: Context<AppEnv>, repository: Repository) {
   if (!found.ok) return problem(c, errorStatus(found.error.code), found.error.code);
   const patch = parseIdeaNotePatch(target.value.body);
   if (!patch.ok) return problem(c, errorStatus(patch.error.code), patch.error.code);
-  return respondUpdated(c, await repository(c).update(applyIdeaNotePatch(found.value, patch.value, new Date().toISOString())), errorStatus);
+  const updated = applyIdeaNotePatch(found.value, patch.value, new Date().toISOString());
+  if (!hasIdeaNoteContent(updated.title, updated.body)) return problem(c, 400, "INVALID_INPUT");
+  return respondUpdated(c, await repository(c).update(updated), errorStatus);
 }
 
 async function deleteIdeaNote(c: Context<AppEnv>, repository: Repository) {

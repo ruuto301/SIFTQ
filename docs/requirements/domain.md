@@ -24,7 +24,7 @@
 ## Idea
 
 - `Idea` は `Task` と独立したエンティティである。
-- `title` は Task と共有する `Title` 値オブジェクトを使う。
+- `title` は任意で、空の場合は `description` を必須とする。
 - `description` は Task と共有する `Description` 値オブジェクトを使う。
 - 属性は `title`、`description`、`order`、`pinned` とする。
 - `order` は pinned / unpinned の各グループ内の表示順を表す。
@@ -42,9 +42,8 @@
 
 ## Title
 
-- `title` は Task と Idea が共有する `Title` 値オブジェクトである。
-- 内包する値は text である。
-- `title` の長さは、Unicodeコードポイント数で1以上256以下とする。
+- Task の `title` は `Title` 値オブジェクトであり、長さは Unicode コードポイント数で 1 以上 256 以下とする。
+- Idea の `title` は空も許容し、長さは Unicode コードポイント数で 0 以上 256 以下とする。
 
 ## Description
 

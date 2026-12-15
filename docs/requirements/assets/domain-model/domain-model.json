@@ -1213,13 +1213,6 @@
       "trigger": "POST",
       "view": "screen:P14",
       "gateway": "idea-scripts.ts",
-      "api": "ideas_notes_post"
-    },
-    {
-      "screen": "P14",
-      "trigger": "POST",
-      "view": "screen:P14",
-      "gateway": "idea-scripts.ts",
       "api": "ideas_notes_id"
     },
     {
@@ -1227,7 +1220,7 @@
       "trigger": "POST",
       "view": "screen:P14",
       "gateway": "idea-scripts.ts",
-      "api": "ideas_images_id_delete"
+      "api": "ideas_notes_post"
     },
     {
       "screen": "P14",
@@ -1249,6 +1242,13 @@
       "view": "screen:P14",
       "gateway": "idea-scripts.ts",
       "api": "ideas_notes_bulk"
+    },
+    {
+      "screen": "P14",
+      "trigger": "POST",
+      "view": "screen:P14",
+      "gateway": "idea-scripts.ts",
+      "api": "ideas_images_id_delete"
     },
     {
       "screen": "P03",
