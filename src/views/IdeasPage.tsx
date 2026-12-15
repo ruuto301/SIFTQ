@@ -213,7 +213,7 @@ function IdeaComposer() {
         </button>
         <IdeaComposerAttachments />
         <div class="idea-composer__actions">
-          <button class="button small" type="button" data-idea-composer-cancel data-cancel>
+          <button class="button small" type="button" data-idea-composer-cancel>
             キャンセル
           </button>
           <button class="button small primary" type="button" data-idea-composer-save>
@@ -440,7 +440,7 @@ function IdeaCardActions({ note, inTrash }: { readonly note: IdeaNote; readonly 
           🗑
         </button>
       )}
-      <details class="idea-card__more" data-idea-card-more>
+      <details class="idea-card__more" data-idea-card-more data-popover-close>
         <summary class="idea-card__action" aria-label="その他">
           ⋯
         </summary>
@@ -614,7 +614,7 @@ function ideaBodySegment(segment: DescriptionSegment, index: number): JSX.Elemen
         key={index}
         class="idea-card__image"
         src={segment.src}
-        data-token={segment.src}
+        data-token={`![](${segment.src})`}
         alt=""
         loading="lazy"
         decoding="async"
@@ -623,7 +623,14 @@ function ideaBodySegment(segment: DescriptionSegment, index: number): JSX.Elemen
   }
   if (segment.href !== undefined) {
     return (
-      <a key={index} class="idea-card__link" href={segment.href} target="_blank" rel="noopener noreferrer nofollow">
+      <a
+        key={index}
+        class="idea-card__link"
+        href={segment.href}
+        data-initial-text={segment.text}
+        target="_blank"
+        rel="noopener noreferrer nofollow"
+      >
         {segment.text}
       </a>
     );
@@ -858,15 +865,26 @@ function IdeaHeader() {
   );
 }
 
-function IdeaBulkBar() {
+function IdeaBulkBar({ inTrash }: { readonly inTrash: boolean }) {
   return (
     <div class="idea-bulk-bar" data-idea-bulk-bar hidden role="region" aria-label="選択したメモの一括操作">
       <span class="idea-bulk-bar__count" data-idea-bulk-count>
         0 件選択
       </span>
-      <button class="button small" type="button" data-idea-bulk-trash>
-        ゴミ箱へ
-      </button>
+      {inTrash ? (
+        <>
+          <button class="button small" type="button" data-idea-bulk-restore>
+            元に戻す
+          </button>
+          <button class="button small" type="button" data-idea-bulk-purge>
+            完全に削除
+          </button>
+        </>
+      ) : (
+        <button class="button small" type="button" data-idea-bulk-trash>
+          ゴミ箱へ
+        </button>
+      )}
       <div class="idea-bulk-bar__colors" role="group" aria-label="一括で色を変更">
         {IDEA_COLORS.map((color) => (
           <button
@@ -976,7 +994,7 @@ export function IdeasPage({
           </div>
           <IdeaFilterChips counts={counts} state={state} />
           <IdeaComposer />
-          <IdeaBulkBar />
+          <IdeaBulkBar inTrash={state.filter === "trash"} />
           <IdeaGrid notes={notes} images={images} attachments={attachments} inTrash={state.filter === "trash"} />
         </section>
       </div>

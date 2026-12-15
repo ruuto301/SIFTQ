@@ -592,6 +592,16 @@ describe("Ideas multi-select and bulk actions (BDD-TM-045)", () => {
     expect(html).toContain("data-idea-bulk-color=");
     expect(html).toContain("data-idea-snackbar");
   });
+
+  it("shows restore and purge instead of trash in the trash view", async () => {
+    const note = await createNote("ゴミ箱一括");
+    await bulk("trash", [note.id]);
+    const html = await (await request("/ideas?filter=trash")).text();
+
+    expect(html).toContain("data-idea-bulk-restore");
+    expect(html).toContain("data-idea-bulk-purge");
+    expect(html).not.toContain("data-idea-bulk-trash");
+  });
 });
 
 describe("Ideas without labels (BDD-TM-047)", () => {

@@ -397,7 +397,7 @@ export const IDEA_CSS = `
   box-shadow: 0 1px 3px rgb(0 0 0 / 8%);
   display: inline-block;
   margin: 0;
-  padding: 12px 14px;
+  padding: 38px 14px 12px;
   position: absolute;
   vertical-align: top;
   width: 220px;
@@ -493,7 +493,7 @@ export const IDEA_CSS = `
 .idea-card__title {
   font-size: 16px;
   line-height: 1.4;
-  margin: 8px 0 0;
+  margin: 0;
   min-height: 1.4em;
   outline: 0;
   overflow-wrap: anywhere;

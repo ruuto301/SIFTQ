@@ -301,7 +301,7 @@ function ideaComposerUploadedAttachments(composer) {
   }).map(function (item) { return item.attachment; });
 }
 function ideaComposerScheduleSave(composer) {
-  if (composer.__mkSaving) return;
+  if (composer.__mkSaving) { composer.__mkPendingAuto = true; return; }
   if (composer.__mkTimer) clearTimeout(composer.__mkTimer);
   composer.__mkTimer = setTimeout(function () {
     composer.__mkTimer = null;
@@ -311,6 +311,44 @@ function ideaComposerScheduleSave(composer) {
 function ideaComposerCancelSave(composer) {
   if (composer.__mkTimer) { clearTimeout(composer.__mkTimer); composer.__mkTimer = null; }
 }
+function ideaComposerLatest(composer) {
+  var titleField = composer.querySelector("[data-idea-composer-title]");
+  return {
+    title: titleField ? titleField.value.trim() : "",
+    body: ideaComposerVerifiedBody(composer),
+    color: ideaComposerColor(composer),
+  };
+}
+function ideaWithPreviewFields(note, previewed) {
+  if (!previewed) return note;
+  return Object.assign({}, note, {
+    preview_title: previewed.preview_title,
+    preview_description: previewed.preview_description,
+    preview_image: previewed.preview_image,
+    preview_domain: previewed.preview_domain,
+    preview_fetched_at: previewed.preview_fetched_at,
+  });
+}
+function ideaComposerFlushLatest(composer, result) {
+  var latest = ideaComposerLatest(composer);
+  var note = result.note;
+  var changed = latest.title !== (note.title || "") || latest.body !== (note.body || "") || latest.color !== (note.color || "default");
+  if (!changed) return Promise.resolve(result);
+  if (latest.title === "" && latest.body.trim() === "") return Promise.resolve(result);
+  return ideaApi("/api/ideas/notes/" + encodeURIComponent(note.id), {
+    method: "PATCH",
+    body: JSON.stringify({ title: latest.title, body: latest.body, color: latest.color }),
+  }).then(function (updated) {
+    composer.__mkSavedNote = updated;
+    var text = (updated.title || "") + "\\n" + (updated.body || "");
+    if (ideaPreviewUrl(text) === null) return { note: updated, attachments: result.attachments };
+    return ideaRequestPreview(note.id).then(function (previewed) {
+      var merged = ideaWithPreviewFields(updated, previewed);
+      composer.__mkSavedNote = merged;
+      return { note: merged, attachments: result.attachments };
+    }).catch(function () { return { note: updated, attachments: result.attachments }; });
+  }).catch(function () { return result; });
+}
 function ideaComposerFinalize(composer, noteId) {
   var note = composer.__mkSavedNote;
   return ideaUploadComposerInline(composer, noteId).then(function (updated) {
@@ -318,20 +356,30 @@ function ideaComposerFinalize(composer, noteId) {
     return ideaUploadComposerAttachments(composer).then(function () { return note; });
   }).then(function (current) {
     note = current || composer.__mkSavedNote;
-    var attachments = ideaComposerUploadedAttachments(composer);
     var text = (note.title || "") + "\\n" + (note.body || "");
-    if (ideaPreviewUrl(text) === null) return { note: note, attachments: attachments };
+    if (ideaPreviewUrl(text) === null) return note;
     // 本文に URL があればプレビューを保存時に取得する。失敗しても作成は成功として扱う。
     return ideaRequestPreview(noteId).then(function (previewed) {
-      if (previewed) { composer.__mkSavedNote = previewed; note = previewed; }
-      return { note: note, attachments: attachments };
-    }).catch(function () { return { note: note, attachments: attachments }; });
+      note = ideaWithPreviewFields(note, previewed);
+      composer.__mkSavedNote = note;
+      return note;
+    }).catch(function () { return note; });
+  }).then(function (current) {
+    note = current || composer.__mkSavedNote;
+    return ideaUploadComposerAttachments(composer).then(function () {
+      return { note: note, attachments: ideaComposerUploadedAttachments(composer) };
+    });
+  }).then(function (result) {
+    return ideaComposerFlushLatest(composer, result);
   }).then(function (result) {
     var body = result.note.body || "";
     var visibleAttachments = result.attachments.filter(function (item) {
       return body.indexOf("/api/attachments/" + item.id) === -1;
     });
-    if (ideaNoteMatchesCurrentView(result.note)) ideaPrependCard(ideaCardNode(result.note, visibleAttachments));
+    if (ideaNoteMatchesCurrentView(result.note)) {
+      ideaPrependCard(ideaCardNode(result.note, visibleAttachments));
+      ideaCountNewNote(result.note);
+    }
     resetIdeaComposer(composer);
   });
 }
@@ -347,6 +395,7 @@ function saveIdeaComposer(composer) {
   if (retry) retry.hidden = true;
   ideaShowComposerError(composer, "");
   composer.__mkSaving = true;
+  composer.__mkPendingAuto = false;
   var request;
   if (composer.__mkNoteId) {
     request = ideaApi("/api/ideas/notes/" + encodeURIComponent(composer.__mkNoteId), {
@@ -408,6 +457,8 @@ function ideaQueueComposerInlineFiles(composer, field, files) {
 /** メモ作成後、本文の仮トークンを実 URL へ置き換えて保存し直す。 */
 function ideaUploadComposerInline(composer, noteId) {
   var field = composer.querySelector("[data-idea-composer-body]");
+  var editor = composer.querySelector("[data-description-editor]");
+  if (editor && typeof syncDescriptionEditor === "function") syncDescriptionEditor(editor);
   var items = ideaComposerInline(composer);
   if (items.length === 0) return Promise.resolve();
   return items.reduce(function (chain, item) {
@@ -426,6 +477,10 @@ function ideaUploadComposerInline(composer, noteId) {
     });
   }, Promise.resolve()).then(function () {
     if (!field) return null;
+    if (editor && typeof ideaEditorRender === "function" && field.value.indexOf("pending-") === -1) {
+      var rendered = typeof descriptionEditorValue === "function" ? descriptionEditorValue(editor) : "";
+      if (rendered.indexOf(IDEA_PENDING_PREFIX) !== -1) ideaEditorRender(editor, field.value);
+    }
     ideaGrowComposer(composer);
     // 作成時の本文は仮トークンのままなので、置換後の本文で上書きする。
     return ideaApi("/api/ideas/notes/" + encodeURIComponent(noteId), {
@@ -925,12 +980,33 @@ function ideaCardMatchesView(card) {
   var archived = card.getAttribute("data-idea-archived") === "true";
   var deleted = card.getAttribute("data-idea-deleted") === "true";
   var pinned = card.getAttribute("data-idea-pinned") === "true";
-  if (filter === "trash") return deleted;
-  if (deleted) return false;
-  if (filter === "archived") return archived;
-  if (archived) return false;
-  if (filter === "pinned") return pinned;
-  if (filter === "unpinned") return !pinned;
+  if (filter === "trash") {
+    if (!deleted) return false;
+  } else {
+    if (deleted) return false;
+    if (filter === "archived") {
+      if (!archived) return false;
+    } else {
+      if (archived) return false;
+      if (filter === "pinned" && !pinned) return false;
+      if (filter === "unpinned" && pinned) return false;
+    }
+  }
+  var color = params.get("color");
+  if (color && card.getAttribute("data-idea-color") !== color) return false;
+  var query = (params.get("q") || "").trim().toLowerCase();
+  if (query !== "") {
+    var haystack = ((card.getAttribute("data-idea-title") || "") + "\\n" + (card.getAttribute("data-idea-body") || "")).toLowerCase();
+    if (haystack.indexOf(query) === -1) return false;
+  }
+  var dateKind = params.get("dateKind");
+  var from = params.get("from") || params.get("fromDate") || "";
+  var to = params.get("to") || params.get("toDate") || "";
+  if (dateKind && (from !== "" || to !== "")) {
+    var value = dateKind === "created" ? card.getAttribute("data-idea-created") || "" : card.getAttribute("data-idea-updated") || "";
+    if (from !== "" && value < from) return false;
+    if (to !== "" && value > to) return false;
+  }
   return true;
 }
 function ideaEnsureGrid() {
@@ -1103,6 +1179,7 @@ function ideaCardActionsNode(note, inTrash) {
   var more = document.createElement("details");
   more.className = "idea-card__more";
   more.setAttribute("data-idea-card-more", "");
+  more.setAttribute("data-popover-close", "");
   var summary = document.createElement("summary");
   summary.className = "idea-card__action";
   summary.setAttribute("aria-label", "その他");
@@ -1192,11 +1269,17 @@ function ideaClosePalettes() {
 function ideaSetPinned(card) {
   var id = ideaCardId(card);
   if (!id) return;
-  var next = card.getAttribute("data-idea-pinned") !== "true";
+  var previous = card.getAttribute("data-idea-pinned") === "true";
+  var next = !previous;
   ideaApi("/api/ideas/notes/" + encodeURIComponent(id), {
     method: "PATCH",
     body: JSON.stringify({ pinned: next }),
   }).then(function (note) {
+    var active = card.getAttribute("data-idea-archived") !== "true" && card.getAttribute("data-idea-deleted") !== "true";
+    if (active && previous !== note.pinned) {
+      ideaCountValue(previous ? "pinned" : "unpinned", -1);
+      ideaCountValue(note.pinned ? "pinned" : "unpinned", 1);
+    }
     ideaCardSyncAttrs(card, note);
     if (!ideaCardMatchesView(card)) {
       card.remove();
@@ -1217,6 +1300,12 @@ function ideaSetCardColor(card, color) {
   }).then(function (note) {
     ideaCardSyncAttrs(card, note);
     ideaClosePalettes();
+    if (!ideaCardMatchesView(card)) {
+      card.remove();
+      ideaUpdateEmptyState();
+      ideaSelectionRefresh();
+    }
+    ideaLayoutMasonry();
   }).catch(function () {});
 }
 function ideaBulk(body) {
@@ -1229,6 +1318,51 @@ function ideaSnackbarHide() {
   ideaUndoAction = null;
   var bar = ideaSnackbar();
   if (bar) bar.hidden = true;
+}
+function ideaCountValue(name, delta) {
+  var element = document.querySelector('[data-idea-count="' + name + '"]');
+  if (!element) return;
+  var current = Number(element.textContent || "0");
+  if (!Number.isFinite(current)) current = 0;
+  element.textContent = String(Math.max(0, current + delta));
+}
+function ideaCountNewNote(note) {
+  ideaCountValue("notes", 1);
+  ideaCountValue(note.pinned ? "pinned" : "unpinned", 1);
+}
+function ideaCountTrashCard(card) {
+  var archived = card.getAttribute("data-idea-archived") === "true";
+  var deleted = card.getAttribute("data-idea-deleted") === "true";
+  if (deleted) return;
+  if (archived) {
+    ideaCountValue("archived", -1);
+  } else {
+    ideaCountValue("notes", -1);
+    ideaCountValue(card.getAttribute("data-idea-pinned") === "true" ? "pinned" : "unpinned", -1);
+  }
+  ideaCountValue("trash", 1);
+}
+function ideaCountRestoreCard(card) {
+  var archived = card.getAttribute("data-idea-archived") === "true";
+  if (archived) {
+    ideaCountValue("archived", 1);
+  } else {
+    ideaCountValue("notes", 1);
+    ideaCountValue(card.getAttribute("data-idea-pinned") === "true" ? "pinned" : "unpinned", 1);
+  }
+  ideaCountValue("trash", -1);
+}
+function ideaCountDeleteCard(card) {
+  var archived = card.getAttribute("data-idea-archived") === "true";
+  var deleted = card.getAttribute("data-idea-deleted") === "true";
+  if (deleted) {
+    ideaCountValue("trash", -1);
+  } else if (archived) {
+    ideaCountValue("archived", -1);
+  } else {
+    ideaCountValue("notes", -1);
+    ideaCountValue(card.getAttribute("data-idea-pinned") === "true" ? "pinned" : "unpinned", -1);
+  }
 }
 function ideaShowSnackbar(message, undo) {
   var bar = ideaSnackbar();
@@ -1254,6 +1388,7 @@ function ideaTrashCards(cards) {
   });
   return ideaBulk({ ids: ids, action: "trash" }).then(function () {
     entries.forEach(function (entry) {
+      ideaCountTrashCard(entry.card);
       entry.card.classList.remove("is-selected");
       var checkbox = entry.card.querySelector("[data-idea-select]");
       if (checkbox) checkbox.checked = false;
@@ -1268,6 +1403,7 @@ function ideaTrashCards(cards) {
         (notes || []).forEach(function (note) { byId[note.id] = note; });
         entries.forEach(function (entry) {
           if (byId[entry.id]) ideaCardSyncAttrs(entry.card, byId[entry.id]);
+          ideaCountRestoreCard(entry.card);
           var parent = entry.parent && entry.parent.isConnected ? entry.parent : ideaEnsureGrid();
           if (entry.nextSibling && entry.nextSibling.parentNode === parent) parent.insertBefore(entry.card, entry.nextSibling);
           else if (entry.prevSibling && entry.prevSibling.parentNode === parent) parent.insertBefore(entry.card, entry.prevSibling.nextSibling);
@@ -1288,6 +1424,7 @@ function ideaPurgeCard(card) {
   if (!id) return;
   ideaConfirm("このメモを削除しますか？", function () {
     ideaApi("/api/ideas/notes/bulk", { method: "POST", body: JSON.stringify({ ids: [id], action: "purge" }) }).then(function () {
+      ideaCountDeleteCard(card);
       card.remove();
       ideaUpdateEmptyState();
       ideaSelectionRefresh();
@@ -1460,11 +1597,46 @@ function ideaCancelLongPress() {
 function ideaInlineField(card, kind) {
   return card.querySelector(kind === "title" ? "[data-idea-inline-title]" : "[data-idea-inline-body]");
 }
+function ideaInlineBodyValue(field) {
+  if (!field) return "";
+  var clone = field.cloneNode(true);
+  Array.prototype.slice.call(clone.querySelectorAll("a[href]")).forEach(function (link) {
+    var initial = link.getAttribute("data-initial-text");
+    var text = link.textContent || "";
+    if (initial === null || text === initial) text = link.getAttribute("href") || text;
+    var span = document.createElement("span");
+    span.textContent = text;
+    if (link.parentNode) link.parentNode.replaceChild(span, link);
+  });
+  Array.prototype.slice.call(clone.querySelectorAll("img[data-token]")).forEach(function (image) {
+    var span = document.createElement("span");
+    span.textContent = image.getAttribute("data-token") || "";
+    if (image.parentNode) image.parentNode.replaceChild(span, image);
+  });
+  clone.setAttribute("aria-hidden", "true");
+  clone.removeAttribute("id");
+  clone.removeAttribute("contenteditable");
+  clone.removeAttribute("role");
+  clone.removeAttribute("aria-label");
+  clone.style.position = "absolute";
+  clone.style.left = "-9999px";
+  clone.style.top = "0";
+  clone.style.opacity = "0";
+  clone.style.pointerEvents = "none";
+  var host = field.parentNode;
+  if (host) host.appendChild(clone);
+  var value = "";
+  try {
+    value = (clone.innerText || "").replace(/\\n$/, "").replace(new RegExp(String.fromCharCode(160), "g"), " ");
+  } finally {
+    clone.remove();
+  }
+  return value;
+}
 function ideaInlineValue(field, isTitle) {
   if (!field) return "";
   if (isTitle) return (field.textContent || "").replace(new RegExp(String.fromCharCode(160), "g"), " ").trim();
-  if (typeof descriptionEditorValue === "function") return descriptionEditorValue(field);
-  return (field.innerText || "").replace(/\\n$/, "").replace(new RegExp(String.fromCharCode(160), "g"), " ");
+  return ideaInlineBodyValue(field);
 }
 function ideaSaveInlineTitle(card) {
   var field = ideaInlineField(card, "title");
@@ -1472,7 +1644,11 @@ function ideaSaveInlineTitle(card) {
   if (card.__ideaTitleSaving) { card.__ideaTitleDirty = true; return; }
   var title = ideaInlineValue(field, true);
   var body = card.getAttribute("data-idea-body") || "";
-  if (title === "" && body.trim() === "") return;
+  if (title === "" && body.trim() === "") {
+    card.__ideaTitleDirty = false;
+    if (document.activeElement !== field) field.textContent = card.getAttribute("data-idea-title") || "";
+    return;
+  }
   card.__ideaTitleDirty = false;
   card.__ideaTitleSaving = true;
   var id = ideaCardId(card);
@@ -1495,7 +1671,14 @@ function ideaSaveInlineBody(card) {
   if (card.__ideaBodySaving) { card.__ideaBodyDirty = true; return; }
   var body = ideaInlineValue(field, false);
   var title = card.getAttribute("data-idea-title") || "";
-  if (title.trim() === "" && body.trim() === "") return;
+  if (title.trim() === "" && body.trim() === "") {
+    card.__ideaBodyDirty = false;
+    if (document.activeElement !== field) {
+      var blank = card.querySelector(".idea-card__body");
+      if (blank && blank.parentNode) blank.parentNode.replaceChild(ideaCardBodyNode(card.getAttribute("data-idea-body") || ""), blank);
+    }
+    return;
+  }
   card.__ideaBodyDirty = false;
   card.__ideaBodySaving = true;
   var id = ideaCardId(card);
@@ -1610,25 +1793,52 @@ function ideaSearchApply(page, form) {
   }).then(function (html) {
     if (document.__ideaSearchSeq !== seq) return;
     if (ideaPage() !== page) return;
-    ideaSwapPage(html);
+    ideaSwapResults(page, html);
   }).catch(function () {});
 }
-function ideaSwapPage(html) {
+function ideaSwapResults(page, html) {
   var temp = document.createElement("div");
   temp.innerHTML = html;
   var next = temp.querySelector("[data-idea-page]");
-  var current = ideaPage();
-  if (!next || !current || !current.parentNode) return false;
-  var scrollY = window.scrollY;
-  current.parentNode.replaceChild(next, current);
-  initializeIdea();
-  window.scrollTo(0, scrollY);
-  var input = next.querySelector("[data-idea-search-input]");
-  if (input) {
-    input.focus();
-    try { input.setSelectionRange(input.value.length, input.value.length); } catch (error) {}
+  if (!next) return false;
+  var nextGrid = next.querySelector("[data-idea-grid]");
+  var currentGrid = page.querySelector("[data-idea-grid]");
+  if (nextGrid && currentGrid) currentGrid.replaceWith(nextGrid);
+  var currentEmpty = page.querySelector("[data-idea-empty]");
+  if (currentEmpty) currentEmpty.remove();
+  var nextEmpty = next.querySelector("[data-idea-empty]");
+  if (nextEmpty && currentGrid) currentGrid.parentNode.insertBefore(nextEmpty, currentGrid.nextSibling);
+  var currentFilters = page.querySelector(".idea-filters");
+  var nextFilters = next.querySelector(".idea-filters");
+  if (currentFilters && nextFilters) currentFilters.replaceWith(nextFilters);
+  var currentChips = page.querySelector("[data-idea-chips]");
+  var nextChips = next.querySelector("[data-idea-chips]");
+  if (currentChips && nextChips) {
+    currentChips.replaceWith(nextChips);
+    initializeIdeaSort(page);
+    initializeIdeaDates(page);
+    initializeIdeaSaved(page);
   }
+  var form = page.querySelector("[data-idea-search]");
+  var nextForm = next.querySelector("[data-idea-search]");
+  if (form && nextForm) {
+    var clear = form.querySelector("[data-idea-search-clear]");
+    if (clear) clear.remove();
+    var nextClear = nextForm.querySelector("[data-idea-search-clear]");
+    var input = form.querySelector("[data-idea-search-input]");
+    if (nextClear && input) form.appendChild(nextClear);
+  }
+  page.setAttribute("data-idea-query", next.getAttribute("data-idea-query") || "");
+  initializeIdeaAttachmentDrops(page);
+  ideaLayoutMasonry();
+  ideaSelectionRefresh();
   return true;
+}
+function ideaSearchCancelTimer(page) {
+  if (page && page.__ideaSearchTimer) {
+    clearTimeout(page.__ideaSearchTimer);
+    page.__ideaSearchTimer = null;
+  }
 }
 function initializeIdeaSearch(page) {
   var form = page.querySelector("[data-idea-search]");
@@ -1636,18 +1846,41 @@ function initializeIdeaSearch(page) {
   form.setAttribute("data-idea-search-ready", "true");
   var input = form.querySelector("[data-idea-search-input]");
   if (!input) return;
-  var timer = null;
+  form.__ideaSearchTimer = null;
+  var clearTimer = function () {
+    if (form.__ideaSearchTimer) {
+      clearTimeout(form.__ideaSearchTimer);
+      form.__ideaSearchTimer = null;
+    }
+    ideaSearchCancelTimer(page);
+  };
   var schedule = function () {
-    if (timer) clearTimeout(timer);
-    timer = setTimeout(function () {
-      timer = null;
+    document.__ideaSearchSeq = (document.__ideaSearchSeq || 0) + 1;
+    clearTimer();
+    form.__ideaSearchTimer = setTimeout(function () {
+      form.__ideaSearchTimer = null;
       ideaSearchApply(page, form);
     }, 200);
+    page.__ideaSearchTimer = form.__ideaSearchTimer;
   };
-  input.addEventListener("input", schedule);
+  input.addEventListener("input", function (event) {
+    if (event && event.isComposing) return;
+    if (form.__ideaComposing === true) return;
+    schedule();
+  });
+  input.addEventListener("compositionstart", function () {
+    form.__ideaComposing = true;
+    document.__ideaSearchSeq = (document.__ideaSearchSeq || 0) + 1;
+    clearTimer();
+  });
+  input.addEventListener("compositionend", function () {
+    form.__ideaComposing = false;
+    schedule();
+  });
   form.addEventListener("submit", function (event) {
     event.preventDefault();
-    if (timer) { clearTimeout(timer); timer = null; }
+    if (form.__ideaComposing === true) return;
+    clearTimer();
     ideaSearchApply(page, form);
   });
   page.addEventListener("click", function (event) {
@@ -1657,7 +1890,8 @@ function initializeIdeaSearch(page) {
     if (!clear) return;
     event.preventDefault();
     input.value = "";
-    if (timer) { clearTimeout(timer); timer = null; }
+    document.__ideaSearchSeq = (document.__ideaSearchSeq || 0) + 1;
+    clearTimer();
     ideaSearchApply(page, form);
   });
 }
@@ -1701,6 +1935,8 @@ function initializeIdeaKeyboard(page) {
   document.addEventListener("keydown", function (event) {
     var current = ideaPage();
     if (!current) return;
+    if (event.defaultPrevented) return;
+    if (event.key === "Escape" && document.querySelector(".matrix-modal")) return;
     var detail = ideaDetail();
     if (event.key === "Escape") {
       if (detail && detail.hidden === false) {
@@ -1745,7 +1981,14 @@ function ideaApplyBulkNotes(cards, notes) {
   (notes || []).forEach(function (note) { byId[note.id] = note; });
   cards.forEach(function (card) {
     var note = byId[ideaCardId(card)];
-    if (note) ideaCardSyncAttrs(card, note);
+    if (!note) return;
+    var previous = card.getAttribute("data-idea-pinned") === "true";
+    var active = card.getAttribute("data-idea-archived") !== "true" && card.getAttribute("data-idea-deleted") !== "true";
+    if (active && previous !== note.pinned) {
+      ideaCountValue(previous ? "pinned" : "unpinned", -1);
+      ideaCountValue(note.pinned ? "pinned" : "unpinned", 1);
+    }
+    ideaCardSyncAttrs(card, note);
   });
 }
 function initializeIdeaActions(page) {
@@ -1770,6 +2013,41 @@ function initializeIdeaActions(page) {
     }
     var bulkClear = target.closest("[data-idea-bulk-clear]");
     if (bulkClear) { event.preventDefault(); ideaSelectionClear(); return; }
+    var bulkRestore = target.closest("[data-idea-bulk-restore]");
+    if (bulkRestore) {
+      event.preventDefault();
+      var restoreCards = ideaSelectedCards();
+      if (restoreCards.length === 0) return;
+      ideaBulk({ ids: restoreCards.map(ideaCardId), action: "restore" }).then(function (notes) {
+        ideaApplyBulkNotes(restoreCards, notes);
+        restoreCards.forEach(function (item) {
+          ideaCountRestoreCard(item);
+          item.remove();
+        });
+        ideaSelectionClear();
+        ideaUpdateEmptyState();
+        ideaLayoutMasonry();
+      }).catch(function () {});
+      return;
+    }
+    var bulkPurge = target.closest("[data-idea-bulk-purge]");
+    if (bulkPurge) {
+      event.preventDefault();
+      var purgeCards = ideaSelectedCards();
+      if (purgeCards.length === 0) return;
+      ideaConfirm("このメモを削除しますか？", function () {
+        ideaBulk({ ids: purgeCards.map(ideaCardId), action: "purge" }).then(function () {
+          purgeCards.forEach(function (item) {
+            ideaCountDeleteCard(item);
+            item.remove();
+          });
+          ideaSelectionClear();
+          ideaUpdateEmptyState();
+          ideaLayoutMasonry();
+        }).catch(function () {});
+      });
+      return;
+    }
     var bulkTrash = target.closest("[data-idea-bulk-trash]");
     if (bulkTrash) {
       event.preventDefault();
@@ -1787,7 +2065,10 @@ function initializeIdeaActions(page) {
       if (colorCards.length === 0) return;
       ideaBulk({ ids: colorCards.map(ideaCardId), action: "color", color: bulkColor.getAttribute("data-idea-bulk-color") || "default" }).then(function (notes) {
         ideaApplyBulkNotes(colorCards, notes);
+        colorCards.forEach(function (item) { if (!ideaCardMatchesView(item)) item.remove(); });
         ideaSelectionClear();
+        ideaUpdateEmptyState();
+        ideaLayoutMasonry();
       }).catch(function () {});
       return;
     }
@@ -1803,6 +2084,7 @@ function initializeIdeaActions(page) {
         ideaReorderCards();
         ideaSelectionClear();
         ideaUpdateEmptyState();
+        ideaLayoutMasonry();
       }).catch(function () {});
       return;
     }
@@ -1837,7 +2119,13 @@ function initializeIdeaActions(page) {
       return;
     }
     var detailOpen = target.closest("[data-idea-detail-open]");
-    if (detailOpen && card) { event.preventDefault(); ideaDetailOpen(card); return; }
+    if (detailOpen && card) {
+      event.preventDefault();
+      var more = card.querySelector("[data-idea-card-more]");
+      if (more) more.removeAttribute("open");
+      ideaDetailOpen(card);
+      return;
+    }
     var trashButton = target.closest("[data-idea-card-trash]");
     if (trashButton && card) {
       event.preventDefault();
@@ -2035,21 +2323,23 @@ function ideaPasteIntoBody(target, images) {
 /** 画像以外のファイルと、本文以外への貼り付けは従来どおり添付欄へ入れる。 */
 function ideaPasteAttachments(page, files) {
   if (files.length === 0) return false;
-  var composer = page.querySelector("[data-idea-composer]");
-  if (composer && composer.getAttribute("data-idea-composer-open") === "true") {
-    ideaQueueComposerFiles(composer, files);
-    return true;
-  }
   var root = ideaDetail();
   if (root && root.hidden === false) {
     ideaAttachFiles(root, ideaAttachmentNoteId(root), files);
     return true;
   }
   var active = document.activeElement;
-  var card = active && active.closest ? active.closest("[data-idea-id]") : null;
-  if (!card) return false;
-  ideaAttachFiles(card, ideaCardId(card) || "", files);
-  return true;
+  var activeCard = active && active.closest ? active.closest("[data-idea-id]") : null;
+  if (activeCard) {
+    ideaAttachFiles(activeCard, ideaCardId(activeCard) || "", files);
+    return true;
+  }
+  var composer = page.querySelector("[data-idea-composer]");
+  if (composer && composer.getAttribute("data-idea-composer-open") === "true") {
+    ideaQueueComposerFiles(composer, files);
+    return true;
+  }
+  return false;
 }
 function initializeIdeaPaste(page) {
   if (document.__ideaPasteReady === true) return;
@@ -2057,16 +2347,18 @@ function initializeIdeaPaste(page) {
   document.addEventListener("paste", function (event) {
     var files = ideaDroppedFiles(event.clipboardData);
     if (files.length === 0) return;
+    var currentPage = ideaPage();
+    if (!currentPage) return;
     var images = files.filter(ideaPasteIsImage);
     var others = files.filter(function (file) { return !ideaPasteIsImage(file); });
     var target = ideaPasteField(event);
     // 画像の貼り付けは本文のカーソル位置へ入れる。画像以外は添付欄へ回す。
     if (target && images.length > 0 && ideaPasteIntoBody(target, images)) {
       event.preventDefault();
-      ideaPasteAttachments(page, others);
+      ideaPasteAttachments(currentPage, others);
       return;
     }
-    if (!ideaPasteAttachments(page, files)) return;
+    if (!ideaPasteAttachments(currentPage, files)) return;
     event.preventDefault();
   });
 }
@@ -2212,14 +2504,17 @@ function initializeIdeaSaved(page) {
       if (input) input.value = "";
     });
   }
-  page.addEventListener("click", function (event) {
-    var target = event.target;
-    if (!target || !target.closest) return;
-    var rename = target.closest("[data-idea-saved-rename]");
-    if (rename) { event.preventDefault(); ideaSavedRename(rename.getAttribute("data-idea-saved-rename") || ""); return; }
-    var remove = target.closest("[data-idea-saved-delete]");
-    if (remove) { event.preventDefault(); ideaSavedDelete(remove.getAttribute("data-idea-saved-delete") || ""); }
-  });
+  if (page.getAttribute("data-idea-saved-click") !== "true") {
+    page.setAttribute("data-idea-saved-click", "true");
+    page.addEventListener("click", function (event) {
+      var target = event.target;
+      if (!target || !target.closest) return;
+      var rename = target.closest("[data-idea-saved-rename]");
+      if (rename) { event.preventDefault(); ideaSavedRename(rename.getAttribute("data-idea-saved-rename") || ""); return; }
+      var remove = target.closest("[data-idea-saved-delete]");
+      if (remove) { event.preventDefault(); ideaSavedDelete(remove.getAttribute("data-idea-saved-delete") || ""); }
+    });
+  }
   ideaSavedRender();
 }
 var IDEA_COMPOSER_MAX_ROWS = 12;
@@ -2345,7 +2640,7 @@ function ideaCardBodyNode(body) {
       var image = document.createElement("img");
       image.className = "idea-card__image";
       image.src = segment.src;
-      image.setAttribute("data-token", segment.src);
+      image.setAttribute("data-token", "![](" + segment.src + ")");
       image.alt = "";
       image.loading = "lazy";
       image.decoding = "async";
@@ -2358,6 +2653,7 @@ function ideaCardBodyNode(body) {
       link.href = segment.href;
       link.target = "_blank";
       link.rel = "noopener noreferrer nofollow";
+      link.setAttribute("data-initial-text", segment.text);
       link.textContent = segment.text;
       node.appendChild(link);
       return;
@@ -2378,7 +2674,14 @@ function ideaDetailApply(root, note) {
       if (body.parentNode) body.parentNode.replaceChild(next, body);
     }
     ideaCardSyncPreviewFromNote(card, note);
-    ideaReorderCards();
+    if (!ideaCardMatchesView(card)) {
+      card.remove();
+      ideaUpdateEmptyState();
+      ideaSelectionRefresh();
+    } else {
+      ideaReorderCards();
+    }
+    ideaLayoutMasonry();
   }
   ideaDetailSetColor(root, note.color);
   var pin = ideaDetailField(root, "pin");
@@ -2393,7 +2696,10 @@ function ideaDetailSave(root) {
   var title = ideaDetailField(root, "title");
   var body = ideaDetailField(root, "body");
   if (!title || !body) return;
-  return ideaDetailPatch(root, { title: title.value.trim(), body: body.value })
+  var editor = root.querySelector("[data-idea-body-editor]");
+  var bodyValue = editor && typeof descriptionEditorValue === "function" ? descriptionEditorValue(editor) : body.value;
+  body.value = bodyValue;
+  return ideaDetailPatch(root, { title: title.value.trim(), body: bodyValue })
     .then(function (note) {
       ideaDetailError(root, "");
       ideaDetailApply(root, note);
@@ -2473,6 +2779,7 @@ function ideaDetailDelete(root) {
   var purged = (page && page.getAttribute("data-idea-filter") === "trash") || (card && card.getAttribute("data-idea-deleted") === "true");
   ideaConfirm("このメモを削除しますか？", function () {
     ideaBulk({ ids: [id], action: purged ? "purge" : "delete" }).then(function () {
+      if (card) ideaCountDeleteCard(card);
       if (card && card.parentNode) card.remove();
       ideaDetailClose();
       ideaUpdateEmptyState();
