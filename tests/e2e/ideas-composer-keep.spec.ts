@@ -283,6 +283,8 @@ test("puts the bulk bar in the toolbar, hides search while selecting, and shows 
 test("keeps an autosaved draft out of the grid after a search swap (BDD-TM-037)", async ({ page }) => {
   await gotoIdeas(page);
   const composer = page.locator("[data-idea-composer]");
+  const notesCount = page.locator('[data-idea-count="notes"]');
+  const before = Number(await notesCount.textContent());
   const title = `search draft ${Date.now()}`;
   await composer.locator("[data-idea-composer-trigger]").click();
   const created = waitForNotePost(page);
@@ -297,6 +299,38 @@ test("keeps an autosaved draft out of the grid after a search swap (BDD-TM-037)"
   await swapped;
   await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe(title);
   await expect(page.locator(".idea-card").filter({ hasText: title })).toHaveCount(0);
+  expect(Number(await notesCount.textContent())).toBe(before);
   await composer.locator("[data-idea-composer-close]").click();
   await expect(page.locator(".idea-card").filter({ hasText: title })).toHaveCount(1);
+  await expect.poll(async () => Number(await notesCount.textContent())).toBe(before + 1);
+});
+
+async function boxesOverlap(left: Locator, right: Locator): Promise<boolean> {
+  const [a, b] = await Promise.all([boxOf(left), boxOf(right)]);
+  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+}
+
+test("keeps the notification clear of the bulk bar while scrolling (BDD-TM-045)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 380 });
+  await gotoIdeas(page);
+  const prefix = `scroll notify ${Date.now()}`;
+  const firstTitle = `${prefix} one`;
+  const secondTitle = `${prefix} two`;
+  await createNote(page, firstTitle);
+  await createNote(page, secondTitle);
+  await page.goto(`/ideas?q=${encodeURIComponent(prefix)}`);
+  const first = page.locator(".idea-card").filter({ hasText: firstTitle });
+  const second = page.locator(".idea-card").filter({ hasText: secondTitle });
+  await second.hover();
+  await second.locator("[data-idea-select]").check();
+  await first.hover();
+  await first.locator("[data-idea-card-more] summary").click();
+  await first.locator("[data-idea-card-trash]").click();
+  const snackbar = page.locator("[data-idea-snackbar]");
+  const bar = page.locator("[data-idea-bulk-bar]");
+  await expect(snackbar).toBeVisible();
+  await expect(bar).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 110));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await expect.poll(async () => boxesOverlap(snackbar, bar)).toBe(false);
 });

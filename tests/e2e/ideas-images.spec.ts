@@ -85,3 +85,32 @@ test("removes an auto-saved composer attachment from the draft before close", as
   await expect(page.locator(".idea-card").filter({ hasText: title })).toHaveCount(1);
   await expect(page.locator(".idea-card").filter({ hasText: title }).locator("[data-idea-attachment-id]")).toHaveCount(0);
 });
+
+
+test("requires text before closing a composer that only has an attachment (BDD-TM-037)", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/ideas");
+  await expect(page.locator("[data-idea-page]")).toHaveAttribute("data-idea-initialized", "true");
+
+  const title = `Ideas image only ${Date.now()}`;
+  await page.locator("[data-idea-composer-trigger]").click();
+  await page.locator("[data-idea-composer-file]").setInputFiles({
+    name: "pixel.png",
+    mimeType: "image/png",
+    buffer: PIXEL_PNG,
+  });
+  const composer = page.locator("[data-idea-composer]");
+  await expect(composer.locator("[data-idea-composer-image]")).toHaveCount(1);
+  await composer.locator("[data-idea-composer-close]").click();
+  await expect(composer.locator("[data-idea-composer-error]")).toHaveText(
+    "添付を保存するにはタイトルまたは本文を入力してください。",
+  );
+  await expect(composer.locator("[data-idea-composer-editor]")).toBeVisible();
+  await expect(composer.locator("[data-idea-composer-image]")).toHaveCount(1);
+
+  await composer.getByLabel("メモのタイトル").fill(title);
+  await composer.locator("[data-idea-composer-close]").click();
+  const card = page.locator(".idea-card").filter({ hasText: title });
+  await expect(card).toHaveCount(1);
+  await expect(card.locator("[data-idea-attachment-id]")).toHaveCount(1);
+});

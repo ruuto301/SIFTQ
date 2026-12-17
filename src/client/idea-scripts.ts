@@ -83,6 +83,7 @@ function resetIdeaComposer(composer) {
   composer.__mkSavedNote = null;
   composer.__mkPreviewUrl = "";
   composer.__mkClosing = false;
+  composer.__mkSaveError = false;
   ideaRenderComposerImages(composer);
   ideaGrowComposer(composer);
   var retry = composer.querySelector("[data-idea-composer-retry]");
@@ -348,6 +349,14 @@ function ideaComposerLatest(composer) {
 function ideaComposerHasContent(draft) {
   return draft.title !== "" || draft.body.trim() !== "";
 }
+function ideaComposerHasQueuedAttachments(composer) {
+  return ideaComposerImages(composer).length > 0 || ideaComposerInline(composer).length > 0;
+}
+function ideaComposerHasPendingAttachments(composer) {
+  return ideaComposerImages(composer).some(function (item) { return !item.done; }) ||
+    ideaComposerInline(composer).some(function (item) { return !item.done; }) ||
+    (composer.__mkAttachmentRemoves || []).length > 0;
+}
 function ideaWithPreviewFields(note, previewed) {
   if (!previewed) return note;
   return Object.assign({}, note, {
@@ -369,6 +378,7 @@ function ideaComposerEnqueue(composer, task) {
   composer.__mkSaving = true;
   var chain = (composer.__mkQueue || Promise.resolve()).then(function () { return task(); }).catch(function (error) {
     composer.__mkClosing = false;
+    composer.__mkSaveError = true;
     ideaShowComposerError(composer, error && error.message ? error.message : "保存に失敗しました。");
     var retryButton = composer.querySelector("[data-idea-composer-retry]");
     if (retryButton && composer.__mkNoteId) retryButton.hidden = false;
@@ -387,6 +397,7 @@ function ideaComposerForgetDraft(composer, id) {
   composer.__mkNoteId = "";
   composer.__mkSavedNote = null;
   composer.__mkPreviewUrl = "";
+  composer.__mkInline = [];
   ideaComposerImages(composer).forEach(function (item) {
     item.done = false;
     item.attachment = null;
@@ -397,18 +408,27 @@ function ideaComposerForgetDraft(composer, id) {
   });
   ideaRenderComposerImages(composer);
 }
-/** 下書きはゴミ箱を経由せず完全削除する。 */
-function ideaComposerDiscardDraft(composer) {
-  var id = composer.__mkNoteId;
-  if (!id) return Promise.resolve();
-  return ideaApi("/api/ideas/notes/" + encodeURIComponent(id) + "/draft", { method: "DELETE" }).then(function () {
-    ideaComposerForgetDraft(composer, id);
-  });
-}
 function ideaComposerWaitAttachmentRemoves(composer) {
   var pending = composer.__mkAttachmentRemoves || [];
   composer.__mkAttachmentRemoves = [];
   return Promise.all(pending).then(function () {});
+}
+/** 下書きはゴミ箱を経由せず完全削除する。 */
+function ideaComposerDiscardDraft(composer) {
+  var id = composer.__mkNoteId;
+  if (!id) return Promise.resolve();
+  return ideaComposerWaitAttachmentRemoves(composer).then(function () {
+    return ideaApi("/api/ideas/notes/" + encodeURIComponent(id) + "/draft", { method: "DELETE" });
+  }).then(function () {
+    ideaComposerForgetDraft(composer, id);
+  });
+}
+function ideaComposerClearSaveError(composer) {
+  if (!composer.__mkSaveError) return;
+  composer.__mkSaveError = false;
+  ideaShowComposerError(composer, "");
+  var retry = composer.querySelector("[data-idea-composer-retry]");
+  if (retry) retry.hidden = true;
 }
 function ideaComposerSyncDraft(composer, noteId) {
   return ideaComposerWaitAttachmentRemoves(composer).then(function () {
@@ -451,6 +471,9 @@ function ideaComposerPersist(composer) {
   }
   return request.then(function (note) {
     return ideaComposerSyncDraft(composer, note.id);
+  }).then(function (result) {
+    ideaComposerClearSaveError(composer);
+    return result;
   });
 }
 function ideaComposerFinalizeCard(composer) {
@@ -464,14 +487,19 @@ function ideaComposerFinalizeCard(composer) {
     var existing = document.querySelector('.idea-card[data-idea-id="' + note.id + '"]');
     if (existing) existing.remove();
     ideaPrependCard(ideaCardNode(note, visibleAttachments));
-    ideaCountNewNote(note);
   }
+  ideaCountNewNote(note);
   resetIdeaComposer(composer);
   setIdeaComposerOpen(composer, false);
 }
 function ideaComposerFlushAndClose(composer) {
   var latest = ideaComposerLatest(composer);
   if (!ideaComposerHasContent(latest)) {
+    if (!composer.__mkNoteId && ideaComposerHasQueuedAttachments(composer)) {
+      composer.__mkClosing = false;
+      ideaShowComposerError(composer, "添付を保存するにはタイトルまたは本文を入力してください。");
+      return Promise.resolve();
+    }
     return ideaComposerDiscardDraft(composer).then(function () {
       resetIdeaComposer(composer);
       setIdeaComposerOpen(composer, false);
@@ -481,7 +509,9 @@ function ideaComposerFlushAndClose(composer) {
     var current = ideaComposerLatest(composer);
     if (!ideaComposerHasContent(current)) return ideaComposerFlushAndClose(composer);
     var saved = composer.__mkSavedNote;
-    if (!saved || !ideaComposerDraftMatchesNote(current, saved)) return ideaComposerFlushAndClose(composer);
+    if (!saved || !ideaComposerDraftMatchesNote(current, saved) || ideaComposerHasPendingAttachments(composer)) {
+      return ideaComposerFlushAndClose(composer);
+    }
     ideaComposerFinalizeCard(composer);
   });
 }
@@ -542,7 +572,7 @@ function ideaUploadComposerInline(composer, noteId) {
   var field = composer.querySelector("[data-idea-composer-body]");
   var editor = composer.querySelector("[data-description-editor]");
   if (editor && typeof syncDescriptionEditor === "function") syncDescriptionEditor(editor);
-  var items = ideaComposerInline(composer);
+  var items = ideaComposerInline(composer).filter(function (item) { return !item.done; });
   if (items.length === 0) return Promise.resolve();
   return items.reduce(function (chain, item) {
     return chain.then(function () {
@@ -559,6 +589,7 @@ function ideaUploadComposerInline(composer, noteId) {
       });
     });
   }, Promise.resolve()).then(function () {
+    composer.__mkInline = ideaComposerInline(composer).filter(function (item) { return !item.done; });
     if (!field) return null;
     if (editor && typeof ideaEditorRender === "function" && field.value.indexOf("pending-") === -1) {
       var rendered = typeof descriptionEditorValue === "function" ? descriptionEditorValue(editor) : "";
@@ -586,8 +617,11 @@ function ideaRemoveComposerImage(composer, key) {
   ideaRenderComposerImages(composer);
   if (removed && removed.done && removed.attachment) {
     var id = removed.attachment.id;
+    var noteId = composer.__mkNoteId;
     var request = ideaApi("/api/ideas/attachments/" + encodeURIComponent(id), { method: "DELETE" }).catch(function () {
-      ideaShowComposerError(composer, "添付を削除できませんでした。");
+      if (composer.__mkNoteId === noteId && noteId !== "") {
+        ideaShowComposerError(composer, "添付を削除できませんでした。");
+      }
     });
     if (!composer.__mkAttachmentRemoves) composer.__mkAttachmentRemoves = [];
     composer.__mkAttachmentRemoves.push(request);
@@ -1424,6 +1458,28 @@ function ideaCountDeleteCard(card) {
   ideaCountValue("notes", -1);
   ideaCountValue(card.getAttribute("data-idea-pinned") === "true" ? "pinned" : "unpinned", -1);
 }
+function ideaRectOverlaps(left, right) {
+  return left.left < right.right && left.right > right.left && left.top < right.bottom && left.bottom > right.top;
+}
+function ideaPositionSnackbar(bar) {
+  var topbar = document.querySelector(".topbar");
+  var top = topbar ? Math.max(8, Math.round(topbar.getBoundingClientRect().bottom + 4)) : 8;
+  bar.style.top = top + "px";
+  var targets = [document.querySelector("[data-idea-bulk-bar]"), document.querySelector(".idea-toolbar")];
+  targets.forEach(function (target) {
+    if (!target || target.hidden) return;
+    var rect = target.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+    if (ideaRectOverlaps(bar.getBoundingClientRect(), rect)) {
+      bar.style.top = Math.round(rect.bottom + 8) + "px";
+    }
+  });
+}
+function ideaRepositionSnackbar() {
+  var bar = ideaSnackbar();
+  if (!bar || bar.hidden) return;
+  ideaPositionSnackbar(bar);
+}
 function ideaShowSnackbar(message, undo) {
   var bar = ideaSnackbar();
   if (!bar) { ideaUndoAction = undo || null; return; }
@@ -1433,9 +1489,8 @@ function ideaShowSnackbar(message, undo) {
   var button = bar.querySelector("[data-idea-snackbar-undo]");
   if (button) button.hidden = !undo;
   ideaUndoAction = undo || null;
-  var topbar = document.querySelector(".topbar");
-  if (topbar) bar.style.top = Math.round(topbar.getBoundingClientRect().height + 4) + "px";
   bar.hidden = false;
+  ideaPositionSnackbar(bar);
   ideaSnackbarTimer = setTimeout(function () {
     ideaSnackbarTimer = null;
     ideaSnackbarHide();
@@ -1630,12 +1685,14 @@ function initializeIdeaComposer(page) {
       ideaComposerScheduleSave(composer);
     });
   });
-  composer.addEventListener("click", function (event) {
+  var closePaletteOutside = function (event) {
     var target = event.target;
     if (!target || !target.closest) return;
     if (target.closest("[data-idea-composer-palette], [data-idea-composer-palette-menu]")) return;
     closeIdeaComposerPalette(composer);
-  });
+  };
+  composer.addEventListener("click", closePaletteOutside);
+  page.addEventListener("click", closePaletteOutside);
   composer.addEventListener("keydown", function (event) {
     if (!(event.ctrlKey || event.metaKey) || event.key !== "Enter") return;
     event.preventDefault();
@@ -1730,6 +1787,11 @@ function ideaSwapResults(page, html) {
   var currentFilters = page.querySelector(".idea-filters");
   var nextFilters = next.querySelector(".idea-filters");
   if (currentFilters && nextFilters) currentFilters.replaceWith(nextFilters);
+  if (composer && composer.getAttribute("data-idea-composer-open") === "true" && composer.__mkNoteId) {
+    var draftPinned = composer.__mkSavedNote ? composer.__mkSavedNote.pinned === true : ideaComposerPinned(composer);
+    ideaCountValue("notes", -1);
+    ideaCountValue(draftPinned ? "pinned" : "unpinned", -1);
+  }
   var form = page.querySelector("[data-idea-search]");
   var nextForm = next.querySelector("[data-idea-search]");
   if (form && nextForm) {
@@ -2670,7 +2732,11 @@ function initializeIdea() {
   ideaSelectionRefresh();
   if (document.__ideaResizeReady !== true) {
     document.__ideaResizeReady = true;
-    window.addEventListener("resize", ideaLayoutMasonry);
+    window.addEventListener("resize", function () {
+      ideaLayoutMasonry();
+      ideaRepositionSnackbar();
+    });
+    window.addEventListener("scroll", ideaRepositionSnackbar, { passive: true });
     window.addEventListener("load", ideaLayoutMasonry);
     document.addEventListener("load", function (event) {
       var target = event.target;

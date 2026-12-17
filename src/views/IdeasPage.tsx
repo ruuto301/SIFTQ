@@ -153,7 +153,7 @@ function IdeaComposerHead() {
         type="button"
         data-idea-composer-pin
         aria-pressed="false"
-        aria-label="ピン"
+        aria-label="ピンする"
       >
         <IdeaPinIcon />
       </button>
