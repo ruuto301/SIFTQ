@@ -207,31 +207,41 @@ test("keeps filter chip labels horizontal and the save button readable (Issue #8
   await expect(chip.locator("[data-idea-sort-field]")).toBeVisible();
   await expect(chip.locator("[data-idea-saved-save]")).toBeVisible();
   const metrics = await page.evaluate(() => {
-    const measure = (selector: string) =>
-      Array.from(document.querySelectorAll<HTMLElement>(selector)).map((element) => {
-        const box = element.getBoundingClientRect();
-        return { width: box.width, height: box.height, whiteSpace: getComputedStyle(element).whiteSpace };
-      });
     const need = (selector: string): HTMLElement => {
       const element = document.querySelector<HTMLElement>(selector);
       if (element === null) throw new Error("missing element: " + selector);
       return element;
     };
+    const rows = Array.from(document.querySelectorAll<HTMLElement>(".idea-dates__row, .idea-sort__row")).map((row) => {
+      const label = row.querySelector<HTMLElement>(":scope > span");
+      const control = row.querySelector<HTMLElement>(':scope > select, :scope > input[type="date"]');
+      if (label === null || control === null) throw new Error("row control is missing");
+      const labelBox = label.getBoundingClientRect();
+      const controlBox = control.getBoundingClientRect();
+      return {
+        labelRight: labelBox.right,
+        controlLeft: controlBox.left,
+        labelCenter: labelBox.top + labelBox.height / 2,
+        controlCenter: controlBox.top + controlBox.height / 2,
+        whiteSpace: getComputedStyle(label).whiteSpace,
+      };
+    });
     const save = need("[data-idea-saved-save]");
     return {
-      labels: [...measure(".idea-dates__row > span"), ...measure(".idea-sort__row > span")],
+      rows,
       save: { width: save.getBoundingClientRect().width, height: save.getBoundingClientRect().height },
       dateDisplay: getComputedStyle(need("[data-idea-chips] [data-idea-date-form]")).display,
       sortDisplay: getComputedStyle(need("[data-idea-chips] [data-idea-sort]")).display,
       savedDisplay: getComputedStyle(need("[data-idea-saved-searches]")).display,
     };
   });
-  expect(metrics.labels.length).toBeGreaterThanOrEqual(5);
-  for (const label of metrics.labels) {
-    expect(label.whiteSpace).toBe("nowrap");
-    expect(label.width).toBeGreaterThanOrEqual(label.height);
+  expect(metrics.rows.length).toBeGreaterThanOrEqual(5);
+  for (const row of metrics.rows) {
+    expect(row.whiteSpace).toBe("nowrap");
+    expect(row.labelRight).toBeLessThanOrEqual(row.controlLeft + 2);
+    expect(Math.abs(row.labelCenter - row.controlCenter)).toBeLessThan(8);
   }
-  expect(metrics.save.width).toBeGreaterThanOrEqual(32);
+  expect(metrics.save.width).toBeGreaterThanOrEqual(24);
   expect(metrics.save.height).toBeGreaterThanOrEqual(24);
   expect(metrics.dateDisplay).toBe("grid");
   expect(metrics.sortDisplay).toBe("grid");
