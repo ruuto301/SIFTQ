@@ -27,7 +27,7 @@
 - `title` は任意で、空の場合は本文を必須とする。
 - 本文は Task と共有する `Description` 値オブジェクトを使う。
 - 属性は `title`、`body`、`color`、`pinned`、`created_at`、`updated_at`、`deleted_at` とする。
-- `pinned = true` のカードを先に表示し、残りを更新日時の指定順に並べる。
+- `pinned = true` のカードを先に表示し、残りを更新日時の新しい順に並べる。
 - Idea は作成、編集、ピン留め、色変更、ゴミ箱への移動、復元、完全削除を行う。
 - アクティブなメモは `ideas`、ゴミ箱のメモは `ideas_trash` に分けて保持する。
 - 削除は `ideas` から `ideas_trash` へ移し、復元は `ideas_trash` から `ideas` へ移す。移動は DELETE と INSERT を原子的に実行する。

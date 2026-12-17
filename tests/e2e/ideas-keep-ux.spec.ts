@@ -268,7 +268,7 @@ test("selects multiple cards and applies bulk color, pin, and trash actions (BDD
   await expect(page.locator(".idea-card")).toHaveCount(2);
 });
 
-test("keeps long cards untruncated in masonry and shows flat filter chips (BDD-TM-050)", async ({ page }) => {
+test("keeps long cards untruncated in masonry and hides the removed filter chips (BDD-TM-050)", async ({ page }) => {
   await gotoIdeas(page);
   const prefix = `masonry ${Date.now()}`;
   const longTitle = `${prefix} long`;
@@ -286,10 +286,11 @@ test("keeps long cards untruncated in masonry and shows flat filter chips (BDD-T
   expect(metrics.maxHeight).toBe("none");
   expect(metrics.height).toBeGreaterThan(336);
 
-  await expect(page.locator("[data-idea-chips] [data-idea-color-filter]")).toHaveCount(7);
-  await expect(page.locator("[data-idea-chips] [data-idea-date-form]")).toBeVisible();
-  await expect(page.locator("[data-idea-chips] [data-idea-sort-field]")).toBeVisible();
-  await expect(page.locator("[data-idea-chips] [data-idea-saved-searches]")).toBeVisible();
+  await expect(page.locator("[data-idea-chips]")).toHaveCount(0);
+  await expect(page.locator("[data-idea-color-filter]")).toHaveCount(0);
+  await expect(page.locator("[data-idea-date-form]")).toHaveCount(0);
+  await expect(page.locator("[data-idea-sort-field]")).toHaveCount(0);
+  await expect(page.locator("[data-idea-saved-searches]")).toHaveCount(0);
   await expect(page.locator(".idea-filters").getByRole("link", { name: /ピンあり/ })).toBeVisible();
   await expect(page.locator(".idea-filters").getByRole("link", { name: /ピンなし/ })).toBeVisible();
 });

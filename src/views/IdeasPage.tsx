@@ -1,6 +1,6 @@
 import type { JSX } from "hono/jsx/jsx-runtime";
-import { IDEA_COLORS, IDEA_DATE_KINDS, IDEA_DEFAULT_SORT, ideaSortParts } from "../idea";
-import type { IdeaColor, IdeaNoteCounts, IdeaDateKind, IdeaFilter, IdeaImage, IdeaNote, IdeaSort } from "../idea";
+import { IDEA_COLORS } from "../idea";
+import type { IdeaColor, IdeaNoteCounts, IdeaFilter, IdeaImage, IdeaNote } from "../idea";
 import { splitDescription } from "../description";
 import type { DescriptionSegment } from "../description";
 import {
@@ -22,43 +22,17 @@ const IDEA_FILTER_LABELS: Record<IdeaFilter, string> = {
   trash: "ゴミ箱",
 };
 
-const IDEA_DATE_KIND_LABELS: Record<IdeaDateKind, string> = {
-  created: "作成日",
-  updated: "更新日",
-};
-
-/** Every list control reads and writes this one shape, so a link can carry the whole filter. */
+/** The list controls carry the sidebar view and the search query. */
 export type IdeaState = {
   readonly filter: IdeaFilter;
   readonly query: string;
-  readonly color: IdeaColor | undefined;
-  readonly dateKind: IdeaDateKind | undefined;
-  readonly from: string | undefined;
-  readonly to: string | undefined;
-  readonly sort: IdeaSort | undefined;
 };
 
 export function ideaListHref(state: IdeaState): string {
   const params = new URLSearchParams();
   params.set("filter", state.filter);
   if (state.query.trim() !== "") params.set("q", state.query);
-  if (state.color !== undefined) params.set("color", state.color);
-  if (state.dateKind !== undefined && (state.from !== undefined || state.to !== undefined)) {
-    params.set("dateKind", state.dateKind);
-  }
-  if (state.from !== undefined) params.set("from", state.from);
-  if (state.to !== undefined) params.set("to", state.to);
-  if (state.sort !== undefined) params.set("sort", state.sort);
   return `/ideas?${params.toString()}`;
-}
-
-function activeDateRange(state: IdeaState): boolean {
-  return (state.from !== undefined || state.to !== undefined) && state.dateKind !== undefined;
-}
-
-function ideaRangeLabel(state: IdeaState): string {
-  const kind = state.dateKind === undefined ? "created" : state.dateKind;
-  return `${IDEA_DATE_KIND_LABELS[kind]}: ${state.from?.slice(0, 10) ?? ""} 〜 ${state.to?.slice(0, 10) ?? ""}`;
 }
 
 function IdeaSwatchButton({
@@ -251,139 +225,6 @@ function IdeaFilterLinks({ counts, state }: SidebarProps) {
   );
 }
 
-function IdeaColorFilters({ state }: SidebarProps) {
-  return (
-    <div class="idea-color-filters" role="group" aria-label="色で絞り込む">
-      {IDEA_COLORS.map((candidate) => {
-        const active = state.color === candidate;
-        return (
-          <a
-            key={candidate}
-            class={active ? "idea-color-filter is-active" : "idea-color-filter"}
-            aria-current={active ? "true" : undefined}
-            // The active color clears the filter so the row keeps the agreed seven swatches.
-            href={ideaListHref({ ...state, color: active ? undefined : candidate })}
-            data-idea-color-filter={candidate}
-            aria-label={active ? `${candidate} の絞り込みを解除` : `${candidate} のメモ`}
-          >
-            <span class={`idea-color-filter__dot idea-color-filter__dot--${candidate}`} />
-          </a>
-        );
-      })}
-    </div>
-  );
-}
-
-function IdeaDateRange({ state }: SidebarProps) {
-  const kind = state.dateKind ?? "created";
-  const active = activeDateRange(state);
-  return (
-    <form class="idea-chip idea-chip--date idea-dates" action="/ideas" method="get" data-idea-date-form>
-      <span class="idea-chip__label">期間</span>
-      <input type="hidden" name="filter" value={state.filter} />
-      {state.color === undefined ? null : <input type="hidden" name="color" value={state.color} />}
-      {state.query.trim() === "" ? null : <input type="hidden" name="q" value={state.query} />}
-      {state.sort === undefined ? null : <input type="hidden" name="sort" value={state.sort} />}
-      <label class="idea-dates__row">
-        <span>対象</span>
-        <select name="dateKind" data-idea-date-kind>
-          {IDEA_DATE_KINDS.map((candidate) => (
-            <option key={candidate} value={candidate} selected={candidate === kind}>
-              {IDEA_DATE_KIND_LABELS[candidate]}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label class="idea-dates__row">
-        <span>開始日</span>
-        <input type="date" name="fromDate" value={state.from?.slice(0, 10) ?? ""} data-idea-date-from />
-        <input type="hidden" name="from" data-idea-date-from-value />
-      </label>
-      <label class="idea-dates__row">
-        <span>終了日</span>
-        <input type="date" name="toDate" value={state.to?.slice(0, 10) ?? ""} data-idea-date-to />
-        <input type="hidden" name="to" data-idea-date-to-value />
-      </label>
-      <div class="idea-dates__actions">
-        <button class="button small" type="submit">
-          適用
-        </button>
-        {active ? (
-          <a
-            class="idea-dates__clear"
-            href={ideaListHref({ ...state, from: undefined, to: undefined })}
-            data-idea-date-clear
-            aria-label="期間を解除"
-          >
-            ×
-          </a>
-        ) : null}
-      </div>
-      {active ? (
-        <p class="idea-dates__active" data-idea-date-active>
-          {ideaRangeLabel(state)}
-        </p>
-      ) : null}
-    </form>
-  );
-}
-
-function IdeaSortControl({ state }: SidebarProps) {
-  const parts = ideaSortParts(state.sort ?? IDEA_DEFAULT_SORT);
-  return (
-    <div class="idea-chip idea-chip--sort idea-sort" data-idea-sort>
-      <span class="idea-chip__label">並び順</span>
-      <label class="idea-sort__row">
-        <span>基準</span>
-        <select data-idea-sort-field>
-          <option value="updated" selected={parts.field === "updated"}>
-            更新日
-          </option>
-          <option value="created" selected={parts.field === "created"}>
-            作成日
-          </option>
-        </select>
-      </label>
-      <label class="idea-sort__row">
-        <span>順序</span>
-        <select data-idea-sort-direction>
-          <option value="desc" selected={parts.direction === "desc"}>
-            新しい順
-          </option>
-          <option value="asc" selected={parts.direction === "asc"}>
-            古い順
-          </option>
-        </select>
-      </label>
-    </div>
-  );
-}
-
-function IdeaSavedSearches() {
-  return (
-    <div class="idea-chip idea-chip--saved idea-saved" data-idea-saved-searches>
-      <span class="idea-chip__label">保存した検索</span>
-      <form class="idea-saved__create" data-idea-saved-create>
-        <input
-          class="idea-saved__input"
-          type="text"
-          maxlength={50}
-          placeholder="検索名"
-          aria-label="保存する検索名"
-          data-idea-saved-name
-        />
-        <button class="button small" type="submit" data-idea-saved-save>
-          保存
-        </button>
-      </form>
-      <p class="idea-saved__empty" data-idea-saved-empty>
-        保存した検索はありません。
-      </p>
-      <ul class="idea-saved__list" data-idea-saved-list></ul>
-    </div>
-  );
-}
-
 function IdeaSidebar({ counts, state }: SidebarProps) {
   return (
     <aside class="idea-sidebar" data-idea-sidebar>
@@ -395,21 +236,6 @@ function IdeaSidebar({ counts, state }: SidebarProps) {
       </div>
       <IdeaFilterLinks counts={counts} state={state} />
     </aside>
-  );
-}
-
-/** 色・期間・並び順・保存した検索を、検索欄の下に常時チップとして並べる。 */
-function IdeaFilterChips({ counts, state }: SidebarProps) {
-  return (
-    <section class="idea-chips" data-idea-chips aria-label="メモの絞り込み">
-      <div class="idea-chip idea-chip--colors">
-        <span class="idea-chip__label">色</span>
-        <IdeaColorFilters counts={counts} state={state} />
-      </div>
-      <IdeaDateRange counts={counts} state={state} />
-      <IdeaSortControl counts={counts} state={state} />
-      <IdeaSavedSearches />
-    </section>
   );
 }
 
@@ -692,7 +518,6 @@ function IdeaCard({
       data-idea-pinned={note.pinned ? "true" : "false"}
       data-idea-title={note.title}
       data-idea-body={note.body}
-      data-idea-created={note.created_at}
       data-idea-updated={note.updated_at}
       data-idea-deleted={note.deleted_at === null ? "false" : "true"}
       data-idea-preview-url={previewUrl ?? ""}
@@ -723,13 +548,6 @@ function IdeaSearch({ state }: { readonly state: IdeaState }) {
   return (
     <form class="idea-search" action="/ideas" method="get" data-idea-search autocomplete="off">
       <input type="hidden" name="filter" value={state.filter} />
-      {state.color === undefined ? null : <input type="hidden" name="color" value={state.color} />}
-      {state.dateKind === undefined || !activeDateRange(state) ? null : (
-        <input type="hidden" name="dateKind" value={state.dateKind} />
-      )}
-      {state.from === undefined ? null : <input type="hidden" name="from" value={state.from} />}
-      {state.to === undefined ? null : <input type="hidden" name="to" value={state.to} />}
-      {state.sort === undefined ? null : <input type="hidden" name="sort" value={state.sort} />}
       <input
         type="search"
         name="q"
@@ -974,17 +792,7 @@ export function IdeasPage({
   readonly attachments: Readonly<Record<string, readonly IdeaAttachment[]>>;
 }) {
   return (
-    <div
-      class="page page--idea"
-      data-idea-page
-      data-idea-sort={state.sort ?? IDEA_DEFAULT_SORT}
-      data-idea-filter={state.filter}
-      data-idea-color={state.color ?? ""}
-      data-idea-query={state.query}
-      data-idea-date-kind={state.dateKind ?? ""}
-      data-idea-from={state.from ?? ""}
-      data-idea-to={state.to ?? ""}
-    >
+    <div class="page page--idea" data-idea-page data-idea-filter={state.filter} data-idea-query={state.query}>
       <IdeaHeader />
       <div class="idea-layout">
         <IdeaSidebar counts={counts} state={state} />
@@ -1002,7 +810,6 @@ export function IdeasPage({
             </button>
             <IdeaSearch state={state} />
           </div>
-          <IdeaFilterChips counts={counts} state={state} />
           {state.filter === "trash" ? (
             <p class="idea-trash-notice" data-idea-trash-notice>
               ゴミ箱のメモは30日後に自動削除されます。

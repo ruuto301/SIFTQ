@@ -65,18 +65,6 @@
           "code": "INVALID_FILTER"
         },
         {
-          "status": 400,
-          "code": "INVALID_COLOR"
-        },
-        {
-          "status": 400,
-          "code": "INVALID_DATE"
-        },
-        {
-          "status": 400,
-          "code": "INVALID_SORT"
-        },
-        {
           "status": 500
         }
       ]
