@@ -19,6 +19,11 @@ import { extractIdeaPreviewUrl, fetchIdeaLinkPreview } from "../idea-link-previe
 import { errorStatus, findOwned, problem, readJsonRecord, respondList, respondRemoved, respondUpdated } from "./api-helpers";
 import type { AppEnv } from "../app-env";
 import type { IdeaRepository } from "../repository/idea-repository";
+import type { ImageRepository } from "../repository/image-repository";
+import type { TaskRepository } from "../repository/task-repository";
+import type { DsMemoRepository } from "../repository/ds-memo-repository";
+import type { IdeaAttachmentBucket } from "./idea-attachment-api";
+import { purgeIdeaNotes } from "../idea-purge";
 import { normalizeIdeaDateBound } from "../idea-query";
 import { err, ok } from "../task";
 import type { Result } from "../task";
@@ -27,6 +32,18 @@ const OWNER_ID = "local";
 const IDEA_BULK_MAX_ITEMS = 50;
 
 type Repository = (c: Context<AppEnv>) => IdeaRepository;
+type ImageRepositoryFactory = (c: Context<AppEnv>) => ImageRepository;
+type TaskRepositoryFactory = (c: Context<AppEnv>) => TaskRepository;
+type DsMemoRepositoryFactory = (c: Context<AppEnv>) => DsMemoRepository;
+type AttachmentBucketFactory = (c: Context<AppEnv>) => IdeaAttachmentBucket | null;
+
+export type IdeaApiDeps = {
+  ideas: Repository;
+  images: ImageRepositoryFactory;
+  tasks: TaskRepositoryFactory;
+  dsMemos: DsMemoRepositoryFactory;
+  attachments: AttachmentBucketFactory;
+};
 
 function normalizeFilter(value: string): IdeaFilter | null {
   const candidate = value === "all" ? "notes" : value;
@@ -210,7 +227,8 @@ async function bulkPin(c: Context<AppEnv>, repository: Repository, ids: readonly
   return respondBulk(c, repository(c).bulkPin(ids, OWNER_ID, value));
 }
 
-async function bulkIdeaNotes(c: Context<AppEnv>, repository: Repository) {
+async function bulkIdeaNotes(c: Context<AppEnv>, deps: IdeaApiDeps) {
+  const repository = deps.ideas;
   const body = await readJsonRecord(c, isIdeaRecord);
   if (body === null) return problem(c, 400, "INVALID_BULK_INPUT");
   const ids = readBulkIds(body["ids"]);
@@ -218,21 +236,29 @@ async function bulkIdeaNotes(c: Context<AppEnv>, repository: Repository) {
   const action = body["action"];
   if (action === "color") return bulkColor(c, repository, ids, body["color"]);
   if (action === "pin") return bulkPin(c, repository, ids, body["pinned"]);
-  if (action === "archive" || action === "unarchive") {
-    return respondBulk(c, repository(c).bulkArchive(ids, OWNER_ID, action === "archive"));
-  }
   if (action === "trash" || action === "restore") {
     return respondBulk(c, repository(c).bulkTrash(ids, OWNER_ID, action === "trash"));
   }
-  if (action === "purge") return respondRemoved(c, repository(c).purge(ids, OWNER_ID));
+  if (action === "purge") {
+    const purged = purgeIdeaNotes(ids, {
+      ideas: repository(c),
+      tasks: deps.tasks(c),
+      images: deps.images(c),
+      dsMemos: deps.dsMemos(c),
+      attachments: deps.attachments(c),
+      ownerId: OWNER_ID,
+    }).then((result): Result<null, IdeaError> => (result.ok ? ok(null) : result));
+    return respondRemoved(c, purged);
+  }
   if (action !== "delete") return problem(c, 400, "INVALID_INPUT");
   return respondRemoved(c, repository(c).bulkRemove(ids, OWNER_ID));
 }
 
-export function registerIdeaApiRoutes(app: Hono<AppEnv>, repository: Repository) {
+export function registerIdeaApiRoutes(app: Hono<AppEnv>, deps: IdeaApiDeps) {
+  const repository = deps.ideas;
   app.get("/api/ideas/notes", (c) => listIdeaNotes(c, repository));
   app.post("/api/ideas/notes", (c) => createIdeaNoteAtBoundary(c, repository));
-  app.post("/api/ideas/notes/bulk", (c) => bulkIdeaNotes(c, repository));
+  app.post("/api/ideas/notes/bulk", (c) => bulkIdeaNotes(c, deps));
   app.post("/api/ideas/notes/:id/preview", (c) => previewIdeaNote(c, repository));
   app.patch("/api/ideas/notes/:id", (c) => patchIdeaNote(c, repository));
   app.delete("/api/ideas/notes/:id", (c) => deleteIdeaNote(c, repository));

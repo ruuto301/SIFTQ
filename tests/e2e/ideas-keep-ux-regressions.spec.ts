@@ -38,9 +38,7 @@ test("keeps detail editing and the open composer after an instant search swap (B
   await expect(card).toHaveCount(1);
   await expect(page.locator("[data-idea-composer-editor]")).toBeVisible();
 
-  await card.hover();
-  await card.locator("[data-idea-card-more] summary").click();
-  await card.locator("[data-idea-detail-open]").click();
+  await card.locator(".idea-card__title").click();
   const dialog = page.locator("[data-idea-detail-dialog]");
   await expect(dialog).toBeVisible();
   await dialog.getByLabel("メモの本文").fill("検索後の更新本文");
@@ -50,29 +48,27 @@ test("keeps detail editing and the open composer after an instant search swap (B
   await expect(page.locator(".idea-card").filter({ hasText: title }).locator(".idea-card__body")).toHaveText("検索後の更新本文");
 });
 
-test("preserves inline image tokens and edited URL text when saving a card body (BDD-TM-044)", async ({ page }) => {
+test("keeps card bodies non-editable and shows inline image tokens to the detail dialog (BDD-TM-044)", async ({ page }) => {
   await gotoIdeas(page);
   const imageTitle = `inline image ${Date.now()}`;
   const imageBody = "A![](/api/attachments/att1)B";
   await createNote(page, imageTitle, imageBody);
   await page.goto(`/ideas?q=${encodeURIComponent(imageTitle)}`);
   const imageCard = page.locator(".idea-card").filter({ hasText: imageTitle });
-  const imageBodyField = imageCard.locator("[data-idea-inline-body]");
-  await imageBodyField.click();
-  await page.keyboard.press("End");
-  await page.keyboard.type("C");
-  await expect(imageCard).toHaveAttribute("data-idea-body", /!\[\]\(\/api\/attachments\/att1\)B$/);
+  await expect(imageCard.locator(".idea-card__body")).not.toHaveAttribute("contenteditable", "true");
   await expect(imageCard.locator("img.idea-card__image")).toHaveAttribute("src", "/api/attachments/att1");
+  await imageCard.locator(".idea-card__body").click();
+  const dialog = page.locator("[data-idea-detail-dialog]");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator("[data-idea-detail-body]")).toHaveValue(/!\[\]\(\/api\/attachments\/att1\)/);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
 
   const urlTitle = `inline url ${Date.now()}`;
   await createNote(page, urlTitle, "https://example.com/a");
   await page.goto(`/ideas?q=${encodeURIComponent(urlTitle)}`);
   const urlCard = page.locator(".idea-card").filter({ hasText: urlTitle });
-  const urlBodyField = urlCard.locator("[data-idea-inline-body]");
-  await urlBodyField.click();
-  await page.keyboard.press("End");
-  await page.keyboard.type("/b");
-  await expect(urlCard).toHaveAttribute("data-idea-body", "https://example.com/a/b");
+  await expect(urlCard.locator(".idea-card__body").getByRole("link")).toHaveAttribute("href", "https://example.com/a");
 });
 
 test("keeps edits typed while the composer save and preview are still in flight (BDD-TM-037)", async ({ page }) => {
@@ -95,7 +91,6 @@ test("keeps edits typed while the composer save and preview are still in flight 
         pinned: false,
         created_at: now,
         updated_at: now,
-        archived_at: null,
         deleted_at: null,
         preview_title: "Example post",
         preview_description: "説明",
@@ -121,7 +116,7 @@ test("keeps edits typed while the composer save and preview are still in flight 
   await expect(composer.locator("[data-idea-composer-body]")).toHaveValue("");
 });
 
-test("keeps the open composer when Escape finishes inline editing or closes the detail dialog (BDD-TM-054)", async ({ page }) => {
+test("keeps the open composer when Escape closes the detail dialog (BDD-TM-054)", async ({ page }) => {
   await gotoIdeas(page);
   const title = `escape ${Date.now()}`;
   await createNote(page, title, "本文");
@@ -131,13 +126,7 @@ test("keeps the open composer when Escape finishes inline editing or closes the 
   const composer = page.locator("[data-idea-composer]");
   await expect(composer.locator("[data-idea-composer-editor]")).toBeVisible();
 
-  await card.locator("[data-idea-inline-body]").click();
-  await page.keyboard.press("Escape");
-  await expect(composer.locator("[data-idea-composer-editor]")).toBeVisible();
-
-  await card.hover();
-  await card.locator("[data-idea-card-more] summary").click();
-  await card.locator("[data-idea-detail-open]").click();
+  await card.locator(".idea-card__body").click();
   await expect(page.locator("[data-idea-detail-dialog]")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-idea-detail-dialog]")).toBeHidden();

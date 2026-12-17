@@ -186,6 +186,26 @@ describe("unified palette", () => {
   });
 });
 
+describe("Ideas filter chips (BDD-TM-050)", () => {
+  it("does not let the base chip flex override the date, sort and saved-search grids", () => {
+    const chip = cssBlock(/(?:^|\n)\.idea-chip\s*\{[^}]*\}/);
+    expect(chip).not.toContain("display: flex;");
+    const grids = cssBlock(/\.idea-chip\.idea-dates,[^{]*\{[^}]*\}/);
+    expect(grids).toContain("display: grid;");
+    expect(STYLES_CSS).toContain(".idea-chip.idea-dates");
+    expect(STYLES_CSS).toContain(".idea-chip.idea-saved");
+  });
+
+  it("keeps chip labels horizontal and the save button from shrinking", () => {
+    const labelRow = cssBlock(/\.idea-dates__row > span,[^{]*\{[^}]*\}/);
+    expect(labelRow).toContain("white-space: nowrap;");
+    const saveButton = cssBlock(/\.idea-dates__actions \.button,[^{]*\{[^}]*\}/);
+    expect(saveButton).toContain("flex: 0 0 auto;");
+    expect(saveButton).toContain("white-space: nowrap;");
+    expect(STYLES_CSS).toMatch(/\.idea-chips\s*\{[^}]*flex-wrap: nowrap;[^}]*overflow-x: auto;/);
+  });
+});
+
 describe("hidden attribute", () => {
   it("hides any element with the hidden attribute regardless of component display", () => {
     const rule = cssBlock(/(?:^|\n)\[hidden\]\s*\{[^}]*\}/);

@@ -397,7 +397,7 @@ export const IDEA_CSS = `
   box-shadow: 0 1px 3px rgb(0 0 0 / 8%);
   display: inline-block;
   margin: 0;
-  padding: 38px 14px 12px;
+  padding: 38px 14px 42px;
   position: absolute;
   vertical-align: top;
   width: 220px;
@@ -429,15 +429,36 @@ export const IDEA_CSS = `
 }
 
 .idea-card__actions {
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+  visibility: hidden;
+  z-index: 4;
+}
+
+.idea-card__bottom-actions {
   align-items: center;
+  bottom: 6px;
   display: flex;
   gap: 2px;
-  justify-content: flex-end;
+  left: 6px;
+  pointer-events: auto;
+  position: absolute;
+}
+
+.idea-card__actions .idea-card__pin {
+  pointer-events: auto;
   position: absolute;
   right: 6px;
   top: 6px;
-  visibility: hidden;
-  z-index: 4;
+}
+
+.idea-card__icon {
+  fill: none;
+  height: 16px;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  width: 16px;
 }
 
 .idea-card__action {
@@ -477,16 +498,8 @@ export const IDEA_CSS = `
   padding: 0;
 }
 
-.idea-card__pin svg {
-  fill: none;
-  height: 16px;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  width: 16px;
-}
-
 /* ピン中は輪郭を強調する（塗りは使わない: 背景色と同化するため） */
-.idea-card[data-idea-pinned="true"] .idea-card__pin svg {
+.idea-card[data-idea-pinned="true"] .idea-card__pin .idea-card__icon {
   stroke-width: 2;
 }
 
@@ -858,6 +871,12 @@ export const IDEA_CSS = `
   font-size: 14px;
   height: 30px;
   width: 30px;
+}
+
+.idea-detail__pin .idea-card__icon,
+.idea-detail__icon .idea-card__icon {
+  height: 16px;
+  width: 16px;
 }
 
 .idea-detail__pin[aria-pressed="true"] {
@@ -1297,14 +1316,14 @@ export const IDEA_CSS = `
   background: #ffffff;
   border: 1px solid #d8dde3;
   border-radius: 10px;
+  bottom: 42px;
   box-shadow: 0 8px 24px rgb(0 0 0 / 28%);
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  left: 6px;
   padding: 8px;
   position: absolute;
-  right: 8px;
-  top: 38px;
   width: 206px;
   z-index: 12;
 }
@@ -1316,14 +1335,14 @@ export const IDEA_CSS = `
 .idea-card__more-menu {
   background: #ffffff;
   border-radius: 6px;
+  bottom: 32px;
   box-shadow: 0 2px 10px rgb(0 0 0 / 30%);
   color: #1b1f24;
   display: flex;
   flex-direction: column;
+  left: 0;
   padding: 4px;
   position: absolute;
-  right: 0;
-  top: 30px;
   width: 140px;
   z-index: 14;
 }
@@ -1358,18 +1377,18 @@ export const IDEA_CSS = `
   align-items: center;
   background: #d8d8d8;
   border: 2px solid #1f1f1f;
-  border-radius: 999px;
-  display: flex;
+  border-radius: 12px;
+  box-sizing: border-box;
   flex: 0 0 auto;
   gap: 8px;
-  padding: 6px 10px;
+  min-width: 0;
+  padding: 8px 12px;
 }
 
-.idea-chip--date,
-.idea-chip--sort,
-.idea-chip--saved {
-  border-radius: 10px;
-  flex-wrap: wrap;
+.idea-chip--colors {
+  align-items: center;
+  border-radius: 999px;
+  display: flex;
 }
 
 .idea-chip__label {
@@ -1384,14 +1403,68 @@ export const IDEA_CSS = `
   gap: 4px;
 }
 
-.idea-chip .idea-dates,
-.idea-chip .idea-sort,
-.idea-chip .idea-saved {
-  gap: 4px;
+.idea-chip.idea-dates,
+.idea-chip.idea-sort,
+.idea-chip.idea-saved,
+.idea-dates,
+.idea-sort,
+.idea-saved {
+  display: grid;
+  gap: 6px;
+}
+
+.idea-chip.idea-dates,
+.idea-chip.idea-sort,
+.idea-chip.idea-saved {
+  align-items: stretch;
+  border-radius: 12px;
+  flex: 0 0 auto;
+}
+
+.idea-chip.idea-dates {
+  min-width: 260px;
+}
+
+.idea-chip.idea-sort {
+  min-width: 210px;
+}
+
+.idea-chip.idea-saved {
+  min-width: 220px;
+}
+
+.idea-dates__row > span,
+.idea-sort__row > span {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.idea-dates__row select,
+.idea-dates__row input,
+.idea-sort__row select,
+.idea-saved__input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.idea-dates__actions .button,
+.idea-saved__create .button {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .idea-chip .idea-sidebar__title {
   display: none;
+}
+
+.idea-trash-notice {
+  background: #d8d8d8;
+  border: 2px solid #1f1f1f;
+  border-radius: 8px;
+  color: #303030;
+  font-size: 13px;
+  margin: 0;
+  padding: 8px 12px;
 }
 
 .idea-bulk-bar {
@@ -1500,6 +1573,12 @@ export const IDEA_CSS = `
 
   .idea-chip {
     max-width: 86vw;
+  }
+
+  .idea-chip.idea-dates,
+  .idea-chip.idea-sort,
+  .idea-chip.idea-saved {
+    width: min(320px, 86vw);
   }
 
   .idea-search input[type="search"] {

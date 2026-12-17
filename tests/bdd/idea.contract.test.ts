@@ -3,6 +3,8 @@ import app from "../../src/index";
 import { SESSION_COOKIE_NAME, createSession } from "../../src/auth";
 import { createMemoryIdeaRepository } from "../../src/preview/MemoryIdeaRepository";
 import { createMemoryImageRepository } from "../../src/repository/image-repository";
+import { createMemoryTaskRepository } from "../../src/preview/MemoryTaskRepository";
+import { createMemoryDsMemoRepository } from "../../src/preview/MemoryDsMemoRepository";
 import { IDEA_MAX_IMAGES, isIdeaNote } from "../../src/idea";
 import type { IdeaNote } from "../../src/idea";
 import type { IdeaRepository } from "../../src/repository/idea-repository";
@@ -12,17 +14,21 @@ const SECRET = "idea-contract-secret";
 
 let repo: IdeaRepository;
 let images: ImageRepository;
+let tasks: ReturnType<typeof createMemoryTaskRepository>;
+let dsMemos: ReturnType<typeof createMemoryDsMemoRepository>;
 
 beforeEach(() => {
   repo = createMemoryIdeaRepository();
   images = createMemoryImageRepository();
+  tasks = createMemoryTaskRepository();
+  dsMemos = createMemoryDsMemoRepository();
 });
 
 async function request(path: string, init: RequestInit = {}) {
   const cookie = await createSession(SECRET, Date.now() + 60_000);
   const headers = new Headers(init.headers);
   headers.set("Cookie", `${SESSION_COOKIE_NAME}=${cookie}`);
-  return app.request(path, { ...init, headers }, { SESSION_SECRET: SECRET, IDEA_REPOSITORY: repo, IMAGE_REPOSITORY: images });
+  return app.request(path, { ...init, headers }, { SESSION_SECRET: SECRET, IDEA_REPOSITORY: repo, IMAGE_REPOSITORY: images, TASK_REPOSITORY: tasks, DS_MEMO_REPOSITORY: dsMemos });
 }
 
 function jsonRequest(path: string, method: string, body: unknown) {
@@ -134,26 +140,13 @@ describe("Ideas notes bulk API", () => {
   });
 });
 
-describe("Ideas archive and trash API", () => {
-  it("archives and restores notes", async () => {
-    const kept = await createNote("残す");
-    const archived = await createNote("しまう");
+describe("Ideas trash API", () => {
+  it("removes the archive action and filter", async () => {
+    const note = await createNote("アーカイブなし");
 
-    const result = await bulk("archive", [archived.id]);
-    expect(result.status).toBe(200);
-    expect(await readNotes(result)).toEqual([
-      expect.objectContaining({ id: archived.id, archived_at: expect.any(String) }),
-    ]);
-
-    expect((await readNotes(await request("/api/ideas/notes"))).map((note) => note.id)).toEqual([kept.id]);
-    expect((await readNotes(await request("/api/ideas/notes?filter=archived"))).map((note) => note.id)).toEqual([archived.id]);
-
-    const restored = await bulk("unarchive", [archived.id]);
-    expect(restored.status).toBe(200);
-    expect(await readNotes(restored)).toEqual([expect.objectContaining({ id: archived.id, archived_at: null })]);
-    expect((await readNotes(await request("/api/ideas/notes"))).map((note) => note.id).sort()).toEqual([kept.id, archived.id].sort());
-
-    expect((await bulk("archive", ["missing"])).status).toBe(404);
+    expect((await bulk("archive", [note.id])).status).toBe(400);
+    expect((await bulk("unarchive", [note.id])).status).toBe(400);
+    expect((await request("/api/ideas/notes?filter=archived")).status).toBe(400);
   });
 
   it("trashes, restores, and purges notes with their image links", async () => {
@@ -171,6 +164,7 @@ describe("Ideas archive and trash API", () => {
     const restored = await bulk("restore", [note.id]);
     expect(restored.status).toBe(200);
     expect(await readNotes(restored)).toEqual([expect.objectContaining({ id: note.id, deleted_at: null })]);
+    expect(await (await request("/ideas")).text()).toContain(`/api/images/${image.id}`);
     await bulk("trash", [note.id]);
 
     const active = await createNote("まだ生きている");
@@ -180,19 +174,17 @@ describe("Ideas archive and trash API", () => {
     expect(await readNotes(await request("/api/ideas/notes?filter=trash"))).toEqual([]);
     expect((await jsonRequest(`/api/ideas/notes/${note.id}`, "PATCH", { title: "x" })).status).toBe(404);
     expect((await request(`/api/ideas/images/${link.id}`, { method: "DELETE" })).status).toBe(404);
-    expect((await request(`/api/images/${image.id}`)).status).toBe(200);
+    expect((await request(`/api/images/${image.id}`)).status).toBe(404);
   });
 
   it("counts notes per view", async () => {
     await createNote("active");
-    const archived = await createNote("archived");
     const trashed = await createNote("trashed");
-    await bulk("archive", [archived.id]);
     await bulk("trash", [trashed.id]);
     const counts = await repo.counts("local");
     expect(counts.ok).toBe(true);
     if (!counts.ok) return;
-    expect(counts.value).toEqual({ notes: 1, pinned: 0, unpinned: 1, archived: 1, trash: 1 });
+    expect(counts.value).toEqual({ notes: 1, pinned: 0, unpinned: 1, trash: 1 });
   });
 });
 
@@ -208,11 +200,13 @@ describe("Ideas page", () => {
     expect(body).toContain(`data-idea-id="${note.id}"`);
     expect(body).toContain("idea-card idea-card--purple");
     expect(body).toContain("ページ表示");
-    expect(body).toContain("アーカイブ");
+    expect(body).not.toContain("アーカイブ");
     expect(body).toContain("ゴミ箱");
     expect(body).toContain('data-idea-count="notes"');
-    expect(body).toContain('data-idea-count="archived"');
+    expect(body).toContain('data-idea-count="pinned"');
+    expect(body).toContain('data-idea-count="unpinned"');
     expect(body).toContain('data-idea-count="trash"');
+    expect(body).not.toContain('data-idea-count="archived"');
     expect(body).toContain('src="/idea.js"');
     expect(body).toContain(">Ideas<");
   });
@@ -481,17 +475,24 @@ describe("Ideas phase 3 screen controls", () => {
     expect(html).toContain('data-idea-sort="updated:desc"');
   });
 
-  it("renders inline editing, card actions and preview state on each card", async () => {
+  it("renders non-editable cards with click-to-open detail and hover actions", async () => {
     const note = await createNote("カード操作", "https://example.com/article", "blue");
     const html = await (await request("/ideas")).text();
 
     expect(html).toContain(`data-idea-id="${note.id}"`);
-    expect(html).toContain("data-idea-inline-title");
-    expect(html).toContain("data-idea-inline-body");
+    expect(html).not.toContain("data-idea-inline-title");
+    expect(html).not.toContain("data-idea-inline-body");
+    expect(html).not.toContain("data-idea-detail-open");
+    expect(html).toContain("data-idea-pin");
     expect(html).toContain("data-idea-palette");
     expect(html).toContain("data-idea-card-trash");
-    expect(html).toContain("data-idea-detail-open");
+    expect(html).toContain("data-idea-card-more");
+    expect(html).toContain("data-idea-open");
     expect(html).toContain("data-idea-sidebar-toggle");
+    const cardActions = /<div class="idea-card__actions"[\s\S]*?<h2 class="idea-card__title">/.exec(html)?.[0] ?? "";
+    expect(cardActions).not.toContain("🎨");
+    expect(cardActions).not.toContain("🗑");
+    expect(cardActions).not.toContain("<path d=\"M16 12V4h1V2H7v2h1v8l-2 2v2h5.8v6h2.4v-6H20v-2z\" fill=");
   });
 
   it("shows the active date range with its clear control", async () => {
@@ -551,7 +552,8 @@ describe("Ideas detail dialog (BDD-TM-044)", () => {
     expect(html).toContain("data-idea-detail-body");
     expect(html).toContain("data-idea-detail-pin");
     expect(html).toContain("data-idea-detail-color=");
-    expect(html).toContain("data-idea-detail-archive");
+    expect(html).not.toContain("data-idea-detail-archive");
+    expect(html).not.toContain("アーカイブ");
     expect(html).toContain("data-idea-detail-trash");
     expect(html).toContain("data-idea-detail-delete");
     expect(html).toContain("data-idea-detail-close");
@@ -593,7 +595,7 @@ describe("Ideas multi-select and bulk actions (BDD-TM-045)", () => {
     expect(html).toContain("data-idea-snackbar");
   });
 
-  it("shows restore and purge instead of trash in the trash view", async () => {
+  it("shows restore and purge instead of color, pin and trash in the trash view", async () => {
     const note = await createNote("ゴミ箱一括");
     await bulk("trash", [note.id]);
     const html = await (await request("/ideas?filter=trash")).text();
@@ -601,6 +603,26 @@ describe("Ideas multi-select and bulk actions (BDD-TM-045)", () => {
     expect(html).toContain("data-idea-bulk-restore");
     expect(html).toContain("data-idea-bulk-purge");
     expect(html).not.toContain("data-idea-bulk-trash");
+    expect(html).not.toContain("data-idea-bulk-color=");
+    expect(html).not.toContain("data-idea-bulk-pin");
+    expect(html).toContain("30日後に自動削除");
+    expect(html).not.toContain('data-idea-pin="');
+    expect(html).not.toContain('data-idea-palette="');
+  });
+
+  it("orders the bulk bar controls for normal and trash views", async () => {
+    const normal = await (await request("/ideas")).text();
+    expect(normal.indexOf("data-idea-bulk-clear")).toBeLessThan(normal.indexOf("data-idea-bulk-count"));
+    expect(normal.indexOf("data-idea-bulk-count")).toBeLessThan(normal.indexOf("data-idea-bulk-color="));
+    expect(normal.indexOf("data-idea-bulk-color=")).toBeLessThan(normal.indexOf("data-idea-bulk-pin"));
+    expect(normal.indexOf("data-idea-bulk-pin")).toBeLessThan(normal.indexOf("data-idea-bulk-trash"));
+
+    const note = await createNote("ゴミ箱順序");
+    await bulk("trash", [note.id]);
+    const trash = await (await request("/ideas?filter=trash")).text();
+    expect(trash.indexOf("data-idea-bulk-clear")).toBeLessThan(trash.indexOf("data-idea-bulk-count"));
+    expect(trash.indexOf("data-idea-bulk-count")).toBeLessThan(trash.indexOf("data-idea-bulk-restore"));
+    expect(trash.indexOf("data-idea-bulk-restore")).toBeLessThan(trash.indexOf("data-idea-bulk-purge"));
   });
 });
 
