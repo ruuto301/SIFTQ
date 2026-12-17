@@ -495,10 +495,12 @@ function ideaComposerFinalizeCard(composer) {
 function ideaComposerFlushAndClose(composer) {
   var latest = ideaComposerLatest(composer);
   if (!ideaComposerHasContent(latest)) {
-    if (!composer.__mkNoteId && ideaComposerHasQueuedAttachments(composer)) {
-      composer.__mkClosing = false;
-      ideaShowComposerError(composer, "添付を保存するにはタイトルまたは本文を入力してください。");
-      return Promise.resolve();
+    if (ideaComposerHasQueuedAttachments(composer)) {
+      return ideaComposerDiscardDraft(composer).then(function () {
+        composer.__mkClosing = false;
+        composer.__mkSaveError = true;
+        ideaShowComposerError(composer, "添付を保存するにはタイトルまたは本文を入力してください。");
+      });
     }
     return ideaComposerDiscardDraft(composer).then(function () {
       resetIdeaComposer(composer);

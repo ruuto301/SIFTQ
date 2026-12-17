@@ -108,7 +108,13 @@ test("requires text before closing a composer that only has an attachment (BDD-T
   await expect(composer.locator("[data-idea-composer-editor]")).toBeVisible();
   await expect(composer.locator("[data-idea-composer-image]")).toHaveCount(1);
 
+  const saved = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" && new URL(response.url()).pathname === "/api/ideas/notes",
+  );
   await composer.getByLabel("メモのタイトル").fill(title);
+  expect((await saved).status()).toBe(201);
+  await expect(composer.locator("[data-idea-composer-error]")).toBeHidden();
   await composer.locator("[data-idea-composer-close]").click();
   const card = page.locator(".idea-card").filter({ hasText: title });
   await expect(card).toHaveCount(1);
