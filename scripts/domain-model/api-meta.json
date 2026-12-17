@@ -365,6 +365,14 @@
       }
     ]
   },
+  "ideas_notes_id_draft_delete": {
+    "errors": [
+      {
+        "status": 404,
+        "code": "NOT_FOUND"
+      }
+    ]
+  },
   "ideas_notes_id_delete": {
     "errors": [
       {

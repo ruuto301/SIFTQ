@@ -106,7 +106,7 @@ test("keeps edits typed while the composer save and preview are still in flight 
   const composer = page.locator("[data-idea-composer]");
   await composer.getByLabel("メモのタイトル").fill(title);
   await composer.getByLabel("メモの本文").fill("https://example.com/article");
-  await composer.locator("[data-idea-composer-save]").click();
+  await composer.locator("[data-idea-composer-close]").click();
   await previewRequest;
   await composer.getByLabel("メモの本文").fill("https://example.com/article 追加");
 

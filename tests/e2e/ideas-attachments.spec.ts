@@ -55,7 +55,7 @@ async function createIdea(page: Page, title: string) {
   await waitForIdeaReady(page);
   await page.locator("[data-idea-composer-trigger]").click();
   await page.locator("[data-idea-composer]").getByLabel("メモのタイトル").fill(title);
-  await page.locator("[data-idea-composer-save]").click();
+  await page.locator("[data-idea-composer-close]").click();
   const card = page.locator(".idea-card").filter({ hasText: title });
   await expect(card).toHaveCount(1);
   await waitForIdeaReady(page);

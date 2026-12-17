@@ -77,217 +77,7 @@ function IdeaSwatchButtons({
   ));
 }
 
-function IdeaComposerColors() {
-  return (
-    <div
-      class="idea-composer__colors"
-      id="idea-composer-colors"
-      data-idea-composer-colors
-      hidden
-      role="group"
-      aria-label="メモの色"
-    >
-      <IdeaSwatchButtons
-        pressed={(color) => color === "default"}
-        labelSuffix=" の色"
-        attributeName="data-idea-composer-color"
-      />
-    </div>
-  );
-}
 
-function IdeaComposerGlyph({ children }: { readonly children: JSX.Element | JSX.Element[] }) {
-  return (
-    <svg class="idea-composer__glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      {children}
-    </svg>
-  );
-}
-
-function IdeaComposerChecklistIcon() {
-  return (
-    <IdeaComposerGlyph>
-      <>
-        <path d="M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M11 6h9M11 12h9M11 18h9" />
-      </>
-    </IdeaComposerGlyph>
-  );
-}
-
-function IdeaComposerPaletteIcon() {
-  return (
-    <IdeaComposerGlyph>
-      <>
-        <path d="M12 3a9 9 0 1 0 0 18h1.2a1.8 1.8 0 0 0 0-3.6h-.8a1.2 1.2 0 0 1 0-2.4H16a5 5 0 0 0 0-10h-4z" />
-        <circle cx="7.8" cy="11.2" r="1" />
-        <circle cx="10" cy="7.4" r="1" />
-        <circle cx="14.4" cy="7.4" r="1" />
-      </>
-    </IdeaComposerGlyph>
-  );
-}
-
-function IdeaComposerBellIcon() {
-  return (
-    <IdeaComposerGlyph>
-      <path d="M12 3a5 5 0 0 0-5 5v4l-2 3h14l-2-3V8a5 5 0 0 0-5-5zM10 19a2 2 0 0 0 4 0" />
-    </IdeaComposerGlyph>
-  );
-}
-
-function IdeaComposerPersonIcon() {
-  return (
-    <IdeaComposerGlyph>
-      <>
-        <circle cx="10" cy="8" r="3" />
-        <path d="M4 19a6 6 0 0 1 10-4.5M18 11v6M15 14h6" />
-      </>
-    </IdeaComposerGlyph>
-  );
-}
-
-function IdeaComposerImageIcon() {
-  return (
-    <IdeaComposerGlyph>
-      <>
-        <rect x="3" y="4" width="18" height="16" rx="2" />
-        <circle cx="8.5" cy="9.5" r="1.5" />
-        <path d="M4 17l4.5-4.5L13 17l2.5-2.5L20 19" />
-      </>
-    </IdeaComposerGlyph>
-  );
-}
-
-function IdeaComposerMoreIcon() {
-  return (
-    <IdeaComposerGlyph>
-      <>
-        <circle cx="12" cy="5" r="1.4" />
-        <circle cx="12" cy="12" r="1.4" />
-        <circle cx="12" cy="19" r="1.4" />
-      </>
-    </IdeaComposerGlyph>
-  );
-}
-
-function IdeaComposerUndoIcon() {
-  return (
-    <IdeaComposerGlyph>
-      <path d="M9 7L4 12l5 5M4 12h9a6 6 0 0 1 0 12" />
-    </IdeaComposerGlyph>
-  );
-}
-
-function IdeaComposerRedoIcon() {
-  return (
-    <IdeaComposerGlyph>
-      <path d="M15 7l5 5-5 5M20 12h-9a6 6 0 0 0 0 12" />
-    </IdeaComposerGlyph>
-  );
-}
-
-function IdeaComposerFormatIcon() {
-  return (
-    <IdeaComposerGlyph>
-      <path d="M5 19h14M7 15l5-10 5 10M8.5 12h7" />
-    </IdeaComposerGlyph>
-  );
-}
-
-function IdeaComposerQuickActions() {
-  return (
-    <div class="idea-composer__quick" role="group" aria-label="メモのクイック操作">
-      <span class="idea-composer__tool idea-composer__tool--static" aria-hidden="true">
-        <IdeaComposerChecklistIcon />
-      </span>
-      <button
-        class="idea-composer__tool"
-        type="button"
-        data-idea-composer-quick-palette
-        aria-label="色を変更"
-        aria-controls="idea-composer-colors"
-        aria-expanded="false"
-      >
-        <IdeaComposerPaletteIcon />
-      </button>
-      <button class="idea-composer__tool" type="button" data-idea-composer-quick-image aria-label="画像を追加">
-        <IdeaComposerImageIcon />
-      </button>
-    </div>
-  );
-}
-
-function IdeaComposerFileInput() {
-  return (
-    <input
-      class="idea-composer__file"
-      type="file"
-      accept={IDEA_ATTACHMENT_ACCEPT}
-      multiple
-      tabindex={-1}
-      aria-hidden="true"
-      data-idea-composer-file
-    />
-  );
-}
-
-function IdeaComposerToolbar() {
-  return (
-    <div class="idea-composer__toolbar" data-idea-composer-toolbar>
-      <div class="idea-composer__tools">
-        <span class="idea-composer__tool idea-composer__tool--static" aria-hidden="true" data-idea-composer-format>
-          <IdeaComposerFormatIcon />
-        </span>
-        <button
-          class="idea-composer__tool"
-          type="button"
-          data-idea-composer-palette
-          aria-label="背景色"
-          aria-controls="idea-composer-colors"
-          aria-expanded="false"
-        >
-          <IdeaComposerPaletteIcon />
-        </button>
-        <span class="idea-composer__tool idea-composer__tool--static" aria-hidden="true" data-idea-composer-reminder>
-          <IdeaComposerBellIcon />
-        </span>
-        <span
-          class="idea-composer__tool idea-composer__tool--static"
-          aria-hidden="true"
-          data-idea-composer-collaborator
-        >
-          <IdeaComposerPersonIcon />
-        </span>
-        <button
-          class="idea-composer__tool"
-          type="button"
-          data-idea-composer-image-add
-          aria-label="画像・ファイルを追加"
-          title="画像を追加（Ctrl+V で貼り付け / ドロップで添付）"
-        >
-          <IdeaComposerImageIcon />
-        </button>
-        <span class="idea-composer__tool idea-composer__tool--static" aria-hidden="true" data-idea-composer-more>
-          <IdeaComposerMoreIcon />
-        </span>
-        <span class="idea-composer__tool idea-composer__tool--static" aria-hidden="true" data-idea-composer-undo>
-          <IdeaComposerUndoIcon />
-        </span>
-        <span class="idea-composer__tool idea-composer__tool--static" aria-hidden="true" data-idea-composer-redo>
-          <IdeaComposerRedoIcon />
-        </span>
-      </div>
-      <div class="idea-composer__actions">
-        <button class="button small primary" type="button" data-idea-composer-save>
-          保存
-        </button>
-        <button class="button small" type="button" data-idea-composer-cancel>
-          閉じる
-        </button>
-      </div>
-    </div>
-  );
-}
 
 /**
  * Ideas の本文は既定で「編集」を開く（短文が多いため）。
@@ -332,42 +122,123 @@ function IdeaBodyEditor({
   );
 }
 
+function IdeaComposerTrigger() {
+  return (
+    <div class="idea-composer__collapsed">
+      <button class="idea-composer__trigger" type="button" data-idea-composer-trigger aria-expanded="false">
+        <span>メモを入力...</span>
+      </button>
+      <button class="idea-composer__icon" type="button" data-idea-composer-image-add aria-label="添付">
+        <IdeaAttachIcon />
+      </button>
+    </div>
+  );
+}
+
+function IdeaComposerHead() {
+  return (
+    <div class="idea-composer__head">
+      <input
+        class="idea-composer__title"
+        name="title"
+        type="text"
+        maxlength={256}
+        autocomplete="off"
+        placeholder="タイトル"
+        aria-label="メモのタイトル"
+        data-idea-composer-title
+      />
+      <button
+        class="idea-composer__icon idea-composer__pin"
+        type="button"
+        data-idea-composer-pin
+        aria-pressed="false"
+        aria-label="ピンする"
+      >
+        <IdeaPinIcon />
+      </button>
+    </div>
+  );
+}
+
+function IdeaComposerBar() {
+  return (
+    <div class="idea-composer__bar">
+      <div class="idea-composer__tools">
+        <div class="idea-composer__palette-wrap">
+          <button
+            class="idea-composer__icon"
+            type="button"
+            data-idea-composer-palette
+            aria-label="色を変更"
+            aria-expanded="false"
+          >
+            <IdeaPaletteIcon />
+          </button>
+          <div class="idea-composer__palette" data-idea-composer-palette-menu hidden role="group" aria-label="メモの色">
+            <IdeaSwatchButtons
+              pressed={(color) => color === "default"}
+              labelSuffix=" の色"
+              attributeName="data-idea-composer-color"
+            />
+          </div>
+        </div>
+        <button class="idea-composer__icon" type="button" data-idea-composer-image-add aria-label="添付">
+          <IdeaAttachIcon />
+        </button>
+        <details class="idea-composer__more" data-idea-composer-more data-popover-close>
+          <summary class="idea-composer__icon" aria-label="その他">
+            ⋯
+          </summary>
+          <div class="idea-composer__more-menu">
+            <button type="button" data-idea-composer-discard>
+              破棄
+            </button>
+          </div>
+        </details>
+      </div>
+      <button class="idea-composer__close" type="button" data-idea-composer-close>
+        閉じる
+      </button>
+    </div>
+  );
+}
+
 function IdeaComposer() {
   return (
-    <div class="idea-composer" data-idea-composer data-idea-composer-open="false" data-idea-color="default">
-      <div class="idea-composer__collapsed" data-idea-composer-collapsed>
-        <button class="idea-composer__trigger" type="button" data-idea-composer-trigger aria-expanded="false">
-          <span>メモを取る...</span>
-        </button>
-        <IdeaComposerQuickActions />
-      </div>
+    <div
+      class="idea-composer"
+      data-idea-composer
+      data-idea-composer-open="false"
+      data-idea-color="default"
+      data-idea-pinned="false"
+    >
+      <IdeaComposerTrigger />
       <div class="idea-composer__editor" data-idea-composer-editor hidden>
-        <input
-          class="idea-composer__title"
-          name="title"
-          type="text"
-          maxlength={256}
-          autocomplete="off"
-          placeholder="タイトル"
-          aria-label="メモのタイトル"
-          data-idea-composer-title
-        />
+        <IdeaComposerHead />
         <IdeaBodyEditor
           editorClass="idea-composer__body"
           label="メモの本文"
-          placeholder="メモを取る..."
+          placeholder="メモを入力..."
           bodyAttributes={{ "data-idea-composer-body": "" }}
         />
         <div class="idea-composer__images" data-idea-composer-images hidden>
           <ul class="idea-composer__image-list" data-idea-composer-image-list></ul>
         </div>
         <p class="idea-composer__error" data-idea-composer-error role="status" hidden></p>
-        <button class="button small idea-composer__retry" type="button" data-idea-composer-retry hidden>
+        <button class="button small" type="button" data-idea-composer-retry hidden>
           再試行
         </button>
-        <IdeaComposerColors />
-        <IdeaComposerToolbar />
-        <IdeaComposerFileInput />
+        <IdeaComposerBar />
+        <input
+          class="idea-composer__file"
+          type="file"
+          accept={IDEA_ATTACHMENT_ACCEPT}
+          multiple
+          tabindex={-1}
+          aria-hidden="true"
+          data-idea-composer-file
+        />
       </div>
     </div>
   );
@@ -429,6 +300,14 @@ function IdeaPaletteIcon() {
       <circle cx="7.8" cy="11.2" r="1" />
       <circle cx="10" cy="7.4" r="1" />
       <circle cx="14.4" cy="7.4" r="1" />
+    </svg>
+  );
+}
+
+function IdeaAttachIcon() {
+  return (
+    <svg class="idea-card__icon" viewBox="0 0 24 24" role="img" aria-hidden="true">
+      <path d="M21.4 11.6l-8.9 8.9a5.5 5.5 0 0 1-7.8-7.8l8.3-8.3a3.7 3.7 0 0 1 5.2 5.2l-8.2 8.2a1.9 1.9 0 0 1-2.7-2.7l7.5-7.5" />
     </svg>
   );
 }

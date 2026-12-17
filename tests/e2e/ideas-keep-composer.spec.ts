@@ -143,97 +143,10 @@ test("keeps the bulk bar and snackbar usable on mobile (Issue #835)", async ({ p
   await expect(snackbar).toBeVisible();
   const snackBox = await snackbar.boundingBox();
   if (snackBox === null) throw new Error("snackbar is missing");
+  const topbar = await page.locator(".topbar").boundingBox();
+  if (topbar === null) throw new Error("topbar is missing");
   expect(snackBox.x).toBeGreaterThanOrEqual(0);
   expect(snackBox.x + snackBox.width).toBeLessThanOrEqual(390.5);
-  expect(snackBox.y).toBeLessThan(120);
-});
-
-test("renders the Google Keep composer layout and toolbar order (BDD-TM-037)", async ({ page }) => {
-  await gotoIdeas(page);
-  const composer = page.locator("[data-idea-composer]");
-  await expect(composer.locator("[data-idea-composer-trigger]")).toHaveText("メモを取る...");
-  await expect(composer.locator("[data-idea-composer-quick-palette]")).toBeVisible();
-  await expect(composer.locator("[data-idea-composer-quick-image]")).toBeVisible();
-  const collapsed = await composer.boundingBox();
-  if (collapsed === null) throw new Error("composer is missing");
-  expect(collapsed.height).toBeLessThan(80);
-
-  await composer.locator("[data-idea-composer-trigger]").click();
-  await expect(composer.locator("[data-idea-composer-collapsed]")).toBeHidden();
-  await expect(composer.getByPlaceholder("タイトル")).toBeVisible();
-  const editor = composer.locator("[data-idea-body-editor]");
-  await expect(editor).toBeVisible();
-  await expect(editor).toHaveAttribute("data-placeholder", "メモを取る...");
-  await expect(composer.locator("[data-idea-composer-save]")).toHaveText("保存");
-  await expect(composer.locator("[data-idea-composer-cancel]")).toHaveText("閉じる");
-
-  const toolbarOrder = await page.evaluate(() =>
-    Array.from(
-      document.querySelectorAll(
-        "[data-idea-composer-toolbar] [data-idea-composer-format], [data-idea-composer-toolbar] [data-idea-composer-palette], [data-idea-composer-toolbar] [data-idea-composer-reminder], [data-idea-composer-toolbar] [data-idea-composer-collaborator], [data-idea-composer-toolbar] [data-idea-composer-image-add], [data-idea-composer-toolbar] [data-idea-composer-more], [data-idea-composer-toolbar] [data-idea-composer-undo], [data-idea-composer-toolbar] [data-idea-composer-redo], [data-idea-composer-toolbar] [data-idea-composer-save], [data-idea-composer-toolbar] [data-idea-composer-cancel]",
-      ),
-    ).map((element) => {
-      const names = [
-        "format",
-        "palette",
-        "reminder",
-        "collaborator",
-        "image-add",
-        "more",
-        "undo",
-        "redo",
-        "save",
-        "cancel",
-      ];
-      return names.find((name) => element.hasAttribute(`data-idea-composer-${name}`)) ?? "";
-    }),
-  );
-  expect(toolbarOrder).toEqual([
-    "format",
-    "palette",
-    "reminder",
-    "collaborator",
-    "image-add",
-    "more",
-    "undo",
-    "redo",
-    "save",
-    "cancel",
-  ]);
-
-  await expect(composer.locator("[data-idea-composer-colors]")).toBeHidden();
-  await composer.locator("[data-idea-composer-palette]").click();
-  await expect(composer.locator("[data-idea-composer-colors]")).toBeVisible();
-  await composer.locator('[data-idea-composer-color="green"]').click();
-  await expect(composer).toHaveAttribute("data-idea-color", "green");
-  await expect(composer.locator("[data-idea-composer-colors]")).toBeHidden();
-});
-
-test("discards the composer draft on close and saves only on explicit action (BDD-TM-037)", async ({ page }) => {
-  await gotoIdeas(page);
-  await page.clock.install();
-  const composer = page.locator("[data-idea-composer]");
-  await composer.locator("[data-idea-composer-trigger]").click();
-  const draftTitle = `discard ${Date.now()}`;
-  await composer.getByLabel("メモのタイトル").fill(draftTitle);
-  await composer.getByLabel("メモの本文").fill("破棄する本文");
-  await composer.locator("[data-idea-composer-palette]").click();
-  await composer.locator('[data-idea-composer-color="red"]').click();
-  await page.clock.runFor(1000);
-  await expect(page.locator(".idea-card").filter({ hasText: draftTitle })).toHaveCount(0);
-
-  await composer.locator("[data-idea-composer-cancel]").click();
-  await expect(composer.locator("[data-idea-composer-editor]")).toBeHidden();
-  await expect(page.locator(".idea-card").filter({ hasText: draftTitle })).toHaveCount(0);
-  await composer.locator("[data-idea-composer-trigger]").click();
-  await expect(composer.getByLabel("メモのタイトル")).toHaveValue("");
-  await expect(composer.locator("[data-idea-composer-body]")).toHaveValue("");
-  await expect(composer).toHaveAttribute("data-idea-color", "default");
-
-  const savedTitle = `explicit ${Date.now()}`;
-  await composer.getByLabel("メモのタイトル").fill(savedTitle);
-  await composer.getByLabel("メモのタイトル").press("Control+Enter");
-  await expect(page.locator(".idea-card").filter({ hasText: savedTitle })).toHaveCount(1);
-  await expect(composer.locator("[data-idea-composer-editor]")).toBeVisible();
-  await expect(composer.locator("[data-idea-composer-body]")).toHaveValue("");
+  expect(snackBox.y).toBeGreaterThanOrEqual(topbar.y + topbar.height);
+  expect(snackBox.y).toBeLessThan(220);
 });

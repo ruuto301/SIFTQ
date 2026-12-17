@@ -131,6 +131,31 @@ async function deleteIdeaNote(c: Context<AppEnv>, repository: Repository) {
   return respondRemoved(c, repository(c).remove(id, OWNER_ID));
 }
 
+function ideaPurgeDeps(c: Context<AppEnv>, deps: IdeaApiDeps) {
+  return {
+    ideas: deps.ideas(c),
+    tasks: deps.tasks(c),
+    images: deps.images(c),
+    dsMemos: deps.dsMemos(c),
+    attachments: deps.attachments(c),
+    ownerId: OWNER_ID,
+  };
+}
+
+/** Discards an unsent composer draft permanently without passing through the trash. */
+async function discardIdeaDraft(c: Context<AppEnv>, deps: IdeaApiDeps) {
+  const repository = deps.ideas;
+  const id = c.req.param("id");
+  if (id === undefined) return problem(c, 404, "NOT_FOUND");
+  const found = await findIdeaNote(c, repository, id);
+  if (!found.ok) return problem(c, errorStatus(found.error.code), found.error.code);
+  const trashed = await repository(c).bulkTrash([id], OWNER_ID, true);
+  if (!trashed.ok) return problem(c, errorStatus(trashed.error.code), trashed.error.code);
+  const purged = await purgeIdeaNotes([id], ideaPurgeDeps(c, deps));
+  if (!purged.ok) return problem(c, errorStatus(purged.error.code), purged.error.code);
+  return c.body(null, 204);
+}
+
 /** Fetches the first link in the note and stores its metadata; failures store nothing. */
 async function previewIdeaNote(c: Context<AppEnv>, repository: Repository) {
   const id = c.req.param("id");
@@ -178,14 +203,9 @@ async function bulkIdeaNotes(c: Context<AppEnv>, deps: IdeaApiDeps) {
     return respondBulk(c, repository(c).bulkTrash(ids, OWNER_ID, action === "trash"));
   }
   if (action === "purge") {
-    const purged = purgeIdeaNotes(ids, {
-      ideas: repository(c),
-      tasks: deps.tasks(c),
-      images: deps.images(c),
-      dsMemos: deps.dsMemos(c),
-      attachments: deps.attachments(c),
-      ownerId: OWNER_ID,
-    }).then((result): Result<null, IdeaError> => (result.ok ? ok(null) : result));
+    const purged = purgeIdeaNotes(ids, ideaPurgeDeps(c, deps)).then(
+      (result): Result<null, IdeaError> => (result.ok ? ok(null) : result),
+    );
     return respondRemoved(c, purged);
   }
   if (action !== "delete") return problem(c, 400, "INVALID_INPUT");
@@ -198,6 +218,7 @@ export function registerIdeaApiRoutes(app: Hono<AppEnv>, deps: IdeaApiDeps) {
   app.post("/api/ideas/notes", (c) => createIdeaNoteAtBoundary(c, repository));
   app.post("/api/ideas/notes/bulk", (c) => bulkIdeaNotes(c, deps));
   app.post("/api/ideas/notes/:id/preview", (c) => previewIdeaNote(c, repository));
+  app.delete("/api/ideas/notes/:id/draft", (c) => discardIdeaDraft(c, deps));
   app.patch("/api/ideas/notes/:id", (c) => patchIdeaNote(c, repository));
   app.delete("/api/ideas/notes/:id", (c) => deleteIdeaNote(c, repository));
 }

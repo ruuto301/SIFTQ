@@ -30,7 +30,7 @@ describe("mock backend preview", () => {
     expect(ideasBody).toContain("毎朝の振り返りを1分で終える");
     expect(ideasBody).toContain("資産の種類と共通点");
     expect(ideasBody).toContain('data-idea-page="true"');
-    expect(ideasBody).toContain("メモを取る...");
+    expect(ideasBody).toContain("メモを入力...");
     expect(ideasScript.status).toBe(200);
     expect(await ideasScript.text()).toContain("data-idea-page");
     expect(list.status).toBe(200);

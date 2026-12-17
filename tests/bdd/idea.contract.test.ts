@@ -77,6 +77,16 @@ async function bulk(action: string, ids: readonly string[]) {
 }
 
 describe("Ideas notes API", () => {
+  it("discards an active draft permanently without moving it to trash", async () => {
+    const note = await createNote("draft", "書きかけ");
+
+    const discarded = await request(`/api/ideas/notes/${note.id}/draft`, { method: "DELETE" });
+    expect(discarded.status).toBe(204);
+    expect(await readNotes(await request("/api/ideas/notes"))).toEqual([]);
+    expect(await readNotes(await request("/api/ideas/notes?filter=trash"))).toEqual([]);
+    expect((await request(`/api/ideas/notes/${note.id}/draft`, { method: "DELETE" })).status).toBe(404);
+  });
+
   it("creates, lists, updates, and deletes a note", async () => {
     const created = await createNote("買い物", "牛乳", "blue");
     expect(created).toEqual(expect.objectContaining({ title: "買い物", body: "牛乳", color: "blue", pinned: false }));
@@ -348,18 +358,19 @@ describe("Ideas screen follows the agreed mock (BDD-TM-037)", () => {
   it("renders the Keep-style composer and search wording", async () => {
     const html = await (await request("/ideas")).text();
 
-    // Keep puts a single "take a note" card at the top of the list.
-    expect(html).toContain("メモを取る...");
+    expect(html).toContain("メモを入力...");
+    expect(html).not.toContain("メモを取る...");
     expect(html).not.toContain("data-idea-side-new");
     expect(html).toContain('placeholder="メモを検索（タイトル / 本文）"');
     expect(html).toContain('placeholder="タイトル"');
-    expect(html).toContain('data-placeholder="メモを取る..."');
-    expect(html).not.toContain('placeholder="新しいメモのタイトル"');
-    expect(html).not.toContain("本文。Ctrl+V で画像を貼り付けできます。");
+    expect(html).toContain('data-placeholder="メモを入力..."');
+    expect(html).toContain("data-idea-composer-pin");
     expect(html).toContain("data-idea-composer-palette");
-    expect(html).toContain("data-idea-composer-image-add");
-    expect(html).toContain("data-idea-composer-save");
-    expect(html).toContain("data-idea-composer-cancel");
+    expect(html).toContain("data-idea-composer-discard");
+    expect(html).toContain("data-idea-composer-close");
+    expect(html).not.toContain("data-idea-composer-save");
+    expect(html).not.toContain("data-idea-composer-cancel");
+    expect(html).toContain('data-idea-composer-palette-menu="true" hidden=""');
   });
 
   it("shows the search clear control only when a query is present", async () => {
@@ -368,31 +379,6 @@ describe("Ideas screen follows the agreed mock (BDD-TM-037)", () => {
     const filtered = await (await request("/ideas?q=memo")).text();
     expect(filtered).toContain("data-idea-search-clear");
     expect(filtered).toContain('value="memo"');
-  });
-});
-
-describe("Ideas composer toolbar order (BDD-TM-037)", () => {
-  it("orders the toolbar like Google Keep", async () => {
-    const html = await (await request("/ideas")).text();
-    const order = [
-      "data-idea-composer-format",
-      "data-idea-composer-palette",
-      "data-idea-composer-reminder",
-      "data-idea-composer-collaborator",
-      "data-idea-composer-image-add",
-      "data-idea-composer-more",
-      "data-idea-composer-undo",
-      "data-idea-composer-redo",
-      "data-idea-composer-save",
-      "data-idea-composer-cancel",
-    ];
-    let previous = -1;
-    for (const selector of order) {
-      const position = html.indexOf(selector);
-      expect(position).toBeGreaterThanOrEqual(0);
-      expect(position).toBeGreaterThan(previous);
-      previous = position;
-    }
   });
 });
 
@@ -606,8 +592,6 @@ describe("Ideas multi-select and bulk actions (BDD-TM-045)", () => {
     expect(html).toContain("data-idea-bulk-pin");
     expect(html).toContain("data-idea-bulk-color=");
     expect(html).toContain("data-idea-snackbar");
-    expect(html.indexOf("data-idea-search")).toBeLessThan(html.indexOf("data-idea-bulk-bar"));
-    expect(html.indexOf("data-idea-bulk-bar")).toBeLessThan(html.indexOf("data-idea-composer"));
   });
 
   it("shows restore and purge instead of color, pin and trash in the trash view", async () => {

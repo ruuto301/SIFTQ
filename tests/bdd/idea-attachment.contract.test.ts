@@ -318,6 +318,26 @@ describe("Ideas attachment management", () => {
   });
 });
 
+describe("Ideas draft discard", () => {
+  it("removes draft attachments on discard and protects trashed notes", async () => {
+    const noteId = await createNote("下書き添付");
+    const attachment = await uploaded(await upload(noteId, "pixel.png", "image/png", PNG));
+    expect(bucket.keys()).toHaveLength(1);
+
+    expect((await request(`/api/ideas/notes/${noteId}/draft`, { method: "DELETE" })).status).toBe(204);
+    expect(bucket.keys()).toEqual([]);
+    expect((await request(`/api/attachments/${attachment.id}`)).status).toBe(404);
+    expect(await (await request("/api/ideas/notes?filter=trash")).json()).toEqual([]);
+
+    const trashedId = await createNote("ゴミ箱保護");
+    expect((await bulkAction(trashedId, "trash")).status).toBe(200);
+    expect((await request(`/api/ideas/notes/${trashedId}/draft`, { method: "DELETE" })).status).toBe(404);
+    expect(await (await request("/api/ideas/notes?filter=trash")).json()).toEqual([
+      expect.objectContaining({ id: trashedId }),
+    ]);
+  });
+});
+
 describe("Ideas inline image paste (BDD-TM-058)", () => {
   it("renders a body-referenced attachment inline instead of as a chip", async () => {
     const noteId = await createNote("インライン画像");

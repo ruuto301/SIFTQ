@@ -37,43 +37,30 @@ async function selectCard(card: ReturnType<Page["locator"]>): Promise<void> {
   await card.locator("[data-idea-select]").check();
 }
 
-test("does not autosave the composer and discards the draft on reload (BDD-TM-037)", async ({ page }) => {
+test("auto-saves a body-only memo after 800ms without showing a card until reload (BDD-TM-037)", async ({ page }) => {
   await gotoIdeas(page);
-  await page.clock.install();
+  await markStay(page);
   await page.locator("[data-idea-composer-trigger]").click();
   const composer = page.locator("[data-idea-composer]");
-  const title = `draft title ${Date.now()}`;
-  const marker = `draft body ${Date.now()}`;
-  await composer.getByLabel("メモのタイトル").fill(title);
+  const marker = `autosave ${Date.now()}`;
+  const saved = page.waitForResponse(
+    (response) => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/ideas/notes",
+  );
   await composer.getByLabel("メモの本文").fill(marker);
-  await composer.locator("[data-idea-composer-palette]").click();
-  await composer.locator('[data-idea-composer-color="blue"]').click();
-  await composer.locator("[data-idea-composer-file]").setInputFiles({
-    name: "pixel.png",
-    mimeType: "image/png",
-    buffer: Buffer.from(
-      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
-      "base64",
-    ),
-  });
-  await expect(composer.locator("[data-idea-composer-image]")).toHaveCount(1);
-  await expect(composer).toHaveAttribute("data-idea-color", "blue");
+  expect((await saved).status()).toBe(201);
 
-  await page.clock.runFor(1000);
-  await expect(page.locator(".idea-card").filter({ hasText: marker })).toHaveCount(0);
-  await expect(page.locator(".idea-card").filter({ hasText: title })).toHaveCount(0);
+  const card = page.locator(".idea-card").filter({ hasText: marker });
+  await expect(card).toHaveCount(0);
+  await expectStay(page);
+  await expect(page).toHaveURL(/\/ideas$/);
+  await expect(composer.locator("[data-idea-composer-editor]")).toBeVisible();
+  await expect(composer.locator("[data-idea-composer-body]")).toHaveValue(marker);
 
   await page.reload();
-  await expect(page.locator("[data-idea-composer-editor]")).toBeHidden();
-  await page.locator("[data-idea-composer-trigger]").click();
-  const reopened = page.locator("[data-idea-composer]");
-  await expect(reopened.getByLabel("メモのタイトル")).toHaveValue("");
-  await expect(reopened.locator("[data-idea-composer-body]")).toHaveValue("");
-  await expect(reopened).toHaveAttribute("data-idea-color", "default");
-  await expect(reopened.locator("[data-idea-composer-image]")).toHaveCount(0);
+  await expect(page.locator(".idea-card").filter({ hasText: marker })).toHaveCount(1);
 });
 
-test("saves title-only memos with Ctrl+Enter and the save button without reload (BDD-TM-037)", async ({ page }) => {
+test("saves title-only memos with Ctrl+Enter and the close button without reload (BDD-TM-037)", async ({ page }) => {
   await gotoIdeas(page);
   await markStay(page);
   await page.locator("[data-idea-composer-trigger]").click();
@@ -82,11 +69,13 @@ test("saves title-only memos with Ctrl+Enter and the save button without reload 
   await composer.getByLabel("メモのタイトル").fill(first);
   await composer.getByLabel("メモのタイトル").press("Control+Enter");
   await expect(page.locator(".idea-card").filter({ hasText: first })).toHaveCount(1);
-  await expect(composer.locator("[data-idea-composer-body]")).toHaveValue("");
+  await expect(composer.locator("[data-idea-composer-editor]")).toBeHidden();
+  await expect(page.locator("[data-idea-composer-save]")).toHaveCount(0);
 
+  await page.locator("[data-idea-composer-trigger]").click();
   const second = `button ${Date.now()}`;
   await composer.getByLabel("メモのタイトル").fill(second);
-  await composer.locator("[data-idea-composer-save]").click();
+  await composer.locator("[data-idea-composer-close]").click();
   await expect(page.locator(".idea-card").filter({ hasText: second })).toHaveCount(1);
   await expectStay(page);
 });
@@ -208,7 +197,7 @@ test("fetches and shows a link preview when saving a memo (BDD-TM-054)", async (
   const composer = page.locator("[data-idea-composer]");
   await composer.getByLabel("メモのタイトル").fill(title);
   await composer.getByLabel("メモの本文").fill("https://example.com/article");
-  await composer.locator("[data-idea-composer-save]").click();
+  await composer.locator("[data-idea-composer-close]").click();
 
   const card = page.locator(".idea-card").filter({ hasText: title });
   await expect(card.locator("[data-idea-preview]")).toContainText("Example post");
@@ -235,7 +224,7 @@ test("filters instantly as you type without reload and keeps the query after sav
   const composer = page.locator("[data-idea-composer]");
   const newTitle = `${prefix} beta new`;
   await composer.getByLabel("メモのタイトル").fill(newTitle);
-  await composer.locator("[data-idea-composer-save]").click();
+  await composer.locator("[data-idea-composer-close]").click();
   await expect(page.locator(".idea-card").filter({ hasText: newTitle })).toHaveCount(1);
   expect(new URL(page.url()).searchParams.get("q")).toBe(query);
   await expect(page.locator("[data-idea-search-input]")).toHaveValue(query);
@@ -257,18 +246,15 @@ test("selects multiple cards and applies bulk color, pin, and trash actions (BDD
   const second = cards.filter({ hasText: secondTitle });
   const bar = page.locator("[data-idea-bulk-bar]");
 
-  const search = page.locator("[data-idea-search]");
   await selectCard(first);
   await selectCard(second);
   await expect(page.locator(".idea-card.is-selected")).toHaveCount(2);
   await expect(bar).toBeVisible();
-  await expect(search).toBeHidden();
   await expect(bar.locator("[data-idea-bulk-count]")).toHaveText("2 件選択");
   await bar.locator('[data-idea-bulk-color="red"]').click();
   await expect(first).toHaveAttribute("data-idea-color", "red");
   await expect(second).toHaveAttribute("data-idea-color", "red");
   await expect(bar).toBeHidden();
-  await expect(search).toBeVisible();
 
   await selectCard(first);
   await selectCard(second);

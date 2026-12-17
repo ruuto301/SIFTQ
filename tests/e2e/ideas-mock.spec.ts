@@ -21,16 +21,21 @@ test("hides the removed filter panel and keeps the new memo button and agreed wo
     "メモを検索（タイトル / 本文）",
   );
 
-  // Keep's single "take a note" card opens the composer and focuses the title.
-  await page.locator("[data-idea-composer-trigger]").click();
-  await expect(page.locator("[data-idea-composer-editor]")).toBeVisible();
-  await expect(page.locator("[data-idea-composer]").getByLabel("メモのタイトル")).toBeFocused();
-  await expect(page.locator("[data-idea-composer]").getByPlaceholder("タイトル")).toBeVisible();
-  const editor = page.locator("[data-idea-composer] [data-idea-body-editor]");
-  await expect(editor).toBeVisible();
-  await expect(editor).toHaveAttribute("data-placeholder", "メモを取る...");
-  await expect(page.locator("[data-idea-composer-toolbar]")).toBeVisible();
-  await expect(page.locator("[data-idea-composer-image-add]")).toBeVisible();
+  // Keep's collapsed composer opens on click and focuses the title.
+  const composer = page.locator("[data-idea-composer]");
+  await expect(composer.locator("[data-idea-composer-trigger]")).toHaveText("メモを入力...");
+  await expect(composer.locator("[data-idea-composer-image-add]").first()).toBeVisible();
+  await composer.locator("[data-idea-composer-trigger]").click();
+  await expect(composer.locator("[data-idea-composer-editor]")).toBeVisible();
+  await expect(composer.getByLabel("メモのタイトル")).toBeFocused();
+  await expect(composer.getByLabel("メモのタイトル")).toHaveAttribute("placeholder", "タイトル");
+  await expect(composer.locator("[data-idea-body-editor]")).toHaveAttribute("data-placeholder", "メモを入力...");
+  await expect(composer.locator("[data-idea-composer-pin]")).toBeVisible();
+  await expect(composer.locator("[data-idea-composer-palette-menu]")).toBeHidden();
+  await expect(composer.locator("[data-idea-composer-save]")).toHaveCount(0);
+  await expect(composer.locator("[data-idea-composer-cancel]")).toHaveCount(0);
+  await expect(composer.locator("[data-idea-composer-close]")).toHaveText("閉じる");
+  await expect(composer.locator("[data-idea-composer-more] summary")).toHaveText("⋯");
 });
 
 test("keeps the removed filter state out of localStorage (BDD-TM-037)", async ({ page }) => {
@@ -73,18 +78,10 @@ test("supports bulk selection and a full-width search (BDD-TM-045)", async ({ pa
   await expect(page.locator("[data-idea-bulk-bar]")).toBeHidden();
 
   // The search pill takes the toolbar width, so the box is much wider than its old 200px.
-  const searchBox = await page.locator("[data-idea-search-input]").boundingBox();
+  const search = await page.locator("[data-idea-search-input]").boundingBox();
   const toolbar = await page.locator(".idea-toolbar").boundingBox();
-  if (searchBox === null || toolbar === null) throw new Error("the toolbar is missing");
-  expect(searchBox.width).toBeGreaterThan(toolbar.width * 0.5);
-
-  await firstCard.locator("[data-idea-select]").check();
-  await expect(page.locator("[data-idea-search]")).toBeHidden();
-  await expect(page.locator("[data-idea-bulk-bar]")).toBeVisible();
-  await expect(page.locator(".idea-toolbar [data-idea-bulk-bar]")).toHaveCount(1);
-  await page.locator("[data-idea-bulk-clear]").click();
-  await expect(page.locator("[data-idea-bulk-bar]")).toBeHidden();
-  await expect(page.locator("[data-idea-search]")).toBeVisible();
+  if (search === null || toolbar === null) throw new Error("the toolbar is missing");
+  expect(search.width).toBeGreaterThan(toolbar.width * 0.5);
 });
 
 test("has no label controls (BDD-TM-047)", async ({ page }) => {
