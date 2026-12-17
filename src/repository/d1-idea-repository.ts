@@ -1,12 +1,5 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import {
-  IDEA_DEFAULT_SORT,
-  changeIdeaNoteColor,
-  changeIdeaNotePinned,
-  isIdeaColor,
-  isIdeaImage,
-  ideaSortParts,
-} from "../idea";
+import { changeIdeaNoteColor, changeIdeaNotePinned, isIdeaColor, isIdeaImage } from "../idea";
 import type {
   IdeaColor,
   IdeaImage,
@@ -14,7 +7,6 @@ import type {
   IdeaNoteCounts,
   IdeaNoteQuery,
   IdeaPreviewFields,
-  IdeaSort,
 } from "../idea";
 import type { IdeaAttachment } from "../idea-attachment";
 import { isIdeaAttachment } from "../idea-attachment";
@@ -187,42 +179,18 @@ function activeViewClauses(filter: IdeaNoteQuery["filter"]): string[] {
   return clauses;
 }
 
-function pushDateClauses(query: IdeaNoteQuery, clauses: string[], bindings: unknown[]): void {
-  if (query.dateKind === undefined) return;
-  const column = query.dateKind === "created" ? "created_at" : "updated_at";
-  if (query.from !== undefined) {
-    clauses.push(`${column} >= ?`);
-    bindings.push(query.from);
-  }
-  if (query.to !== undefined) {
-    clauses.push(`${column} <= ?`);
-    bindings.push(query.to);
-  }
-}
-
 function filterClauses(owner_id: string, query: IdeaNoteQuery): SqlQuery {
   const filter = query.filter ?? "notes";
   const clauses = ["owner_id = ?"];
   const bindings: unknown[] = [owner_id];
   if (filter !== "trash") clauses.push(...activeViewClauses(filter));
-  if (query.color !== undefined) {
-    clauses.push("color = ?");
-    bindings.push(query.color);
-  }
   const text = query.text?.trim() ?? "";
   if (text !== "") {
     const pattern = `%${escapeLike(text)}%`;
     clauses.push("(title LIKE ? ESCAPE '\\' OR body LIKE ? ESCAPE '\\')");
     bindings.push(pattern, pattern);
   }
-  pushDateClauses(query, clauses, bindings);
   return { sql: `WHERE ${clauses.join(" AND ")}`, bindings };
-}
-
-function sortOrder(sort: IdeaSort | undefined): string {
-  const parts = ideaSortParts(sort ?? IDEA_DEFAULT_SORT);
-  const column = parts.field === "created" ? "created_at" : "updated_at";
-  return `${column} ${parts.direction === "asc" ? "ASC" : "DESC"}`;
 }
 
 function notesFromRows(rows: readonly unknown[]): IdeaNote[] {
@@ -237,7 +205,7 @@ async function listNotes(
   const filter = filterClauses(owner_id, query ?? {});
   const select = (query?.filter ?? "notes") === "trash" ? TRASH_SELECT : IDEAS_SELECT;
   const result = await db
-    .prepare(`${select} ${filter.sql} ORDER BY pinned DESC, ${sortOrder(query?.sort)}, id ASC LIMIT 200`)
+    .prepare(`${select} ${filter.sql} ORDER BY pinned DESC, updated_at DESC, id ASC LIMIT 200`)
     .bind(...filter.bindings)
     .all<Record<string, unknown>>();
   return ok(notesFromRows(result.results));

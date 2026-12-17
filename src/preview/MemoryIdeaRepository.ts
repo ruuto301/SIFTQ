@@ -1,10 +1,4 @@
-import {
-  changeIdeaNoteColor,
-  changeIdeaNotePinned,
-  filterIdeaNotes,
-  isDeleted,
-  sortIdeaNotesByQuery,
-} from "../idea";
+import { changeIdeaNoteColor, changeIdeaNotePinned, filterIdeaNotes, isDeleted, sortIdeaNotes } from "../idea";
 import type { IdeaColor, IdeaNoteCounts, IdeaImage, IdeaNote, IdeaNoteQuery } from "../idea";
 import type { IdeaAttachment, IdeaAttachmentPreview } from "../idea-attachment";
 import { err, ok } from "../task";
@@ -70,7 +64,7 @@ async function listNotes(
 ): Promise<Result<IdeaNote[], IdeaRepositoryError>> {
   const filter = query?.filter ?? "notes";
   const source = filter === "trash" ? ownedNotes(trash, owner_id) : ownedNotes(notes, owner_id);
-  return ok(sortIdeaNotesByQuery(filterIdeaNotes(source, query ?? {}), query?.sort));
+  return ok(sortIdeaNotes(filterIdeaNotes(source, query ?? {})));
 }
 
 async function countNotes(

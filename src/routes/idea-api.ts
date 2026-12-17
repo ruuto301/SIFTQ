@@ -5,16 +5,14 @@ import {
   createIdeaNote,
   isIdeaBodyValid,
   isIdeaColor,
-  isIdeaDateKind,
   isIdeaFilter,
   isIdeaRecord,
   hasIdeaNoteContent,
   isIdeaTitleValid,
   parseIdeaIdList,
   parseIdeaNotePatch,
-  parseIdeaSort,
 } from "../idea";
-import type { IdeaColor, IdeaDateKind, IdeaError, IdeaFilter, IdeaNote, IdeaNoteQuery, IdeaSort } from "../idea";
+import type { IdeaError, IdeaFilter, IdeaNote, IdeaNoteQuery } from "../idea";
 import { extractIdeaPreviewUrl, fetchIdeaLinkPreview } from "../idea-link-preview";
 import { errorStatus, findOwned, problem, readJsonRecord, respondList, respondRemoved, respondUpdated } from "./api-helpers";
 import type { AppEnv } from "../app-env";
@@ -24,7 +22,6 @@ import type { TaskRepository } from "../repository/task-repository";
 import type { DsMemoRepository } from "../repository/ds-memo-repository";
 import type { IdeaAttachmentBucket } from "./idea-attachment-api";
 import { purgeIdeaNotes } from "../idea-purge";
-import { normalizeIdeaDateBound } from "../idea-query";
 import { err, ok } from "../task";
 import type { Result } from "../task";
 
@@ -58,73 +55,14 @@ function readFilterValue(value: string | undefined): IdeaFilter | null | undefin
   return normalized === "notes" ? undefined : normalized;
 }
 
-function readColorValue(value: string | undefined): IdeaColor | null | undefined {
-  if (value === undefined || value === "" || value === "all") return undefined;
-  return isIdeaColor(value) ? value : null;
-}
-
-function readSortValue(value: string | undefined): IdeaSort | null | undefined {
-  if (value === undefined || value === "") return undefined;
-  return parseIdeaSort(value);
-}
-
 function readQuery(c: Context<AppEnv>): Result<IdeaNoteQuery, IdeaError> {
-  const core = readCoreQuery(c);
-  if (!core.ok) return core;
-  const extra = readExtraQuery(c);
-  if (!extra.ok) return extra;
-  return ok({ ...core.value, ...extra.value });
-}
-
-function readCoreQuery(c: Context<AppEnv>): Result<IdeaNoteQuery, IdeaError> {
   const query: IdeaNoteQuery = {};
   const filter = readFilterValue(c.req.query("filter"));
   if (filter === null) return err({ code: "INVALID_FILTER" });
   if (filter !== undefined) query.filter = filter;
-  const color = readColorValue(c.req.query("color"));
-  if (color === null) return err({ code: "INVALID_COLOR" });
-  if (color !== undefined) query.color = color;
   const text = c.req.query("q")?.trim() ?? "";
   if (text !== "") query.text = text;
   return ok(query);
-}
-
-function readExtraQuery(c: Context<AppEnv>): Result<IdeaNoteQuery, IdeaError> {
-  const query: IdeaNoteQuery = {};
-  const sort = readSortValue(c.req.query("sort"));
-  if (sort === null) return err({ code: "INVALID_SORT" });
-  if (sort !== undefined) query.sort = sort;
-  const dates = readDateQuery(c);
-  if (!dates.ok) return dates;
-  if (dates.value.dateKind !== undefined) query.dateKind = dates.value.dateKind;
-  if (dates.value.from !== undefined) query.from = dates.value.from;
-  if (dates.value.to !== undefined) query.to = dates.value.to;
-  return ok(query);
-}
-
-type IdeaDateQuery = { dateKind?: IdeaDateKind; from?: string; to?: string };
-
-/** Accepts an exact ISO instant or a date-only field; the API rejects anything else. */
-function readDateBound(c: Context<AppEnv>, name: string, dateName: string, endOfDay: boolean): Result<string | undefined, IdeaError> {
-  const value = c.req.query(name) || c.req.query(dateName) || "";
-  if (value === "") return ok(undefined);
-  const bound = normalizeIdeaDateBound(value, endOfDay);
-  return bound === null ? err({ code: "INVALID_DATE" }) : ok(bound);
-}
-
-function readDateQuery(c: Context<AppEnv>): Result<IdeaDateQuery, IdeaError> {
-  const raw = c.req.query("dateKind");
-  const dateKind = raw === undefined || raw === "" ? undefined : raw;
-  if (dateKind !== undefined && !isIdeaDateKind(dateKind)) return err({ code: "INVALID_DATE" });
-  const from = readDateBound(c, "from", "fromDate", false);
-  if (!from.ok) return from;
-  const to = readDateBound(c, "to", "toDate", true);
-  if (!to.ok) return to;
-  const dates: IdeaDateQuery = {};
-  if (from.value !== undefined) dates.from = from.value;
-  if (to.value !== undefined) dates.to = to.value;
-  if (dates.from === undefined && dates.to === undefined) return ok(dates);
-  return ok({ ...dates, dateKind: dateKind ?? "created" });
 }
 
 type IdeaLookup = { ok: true; value: IdeaNote } | { ok: false; error: IdeaError };

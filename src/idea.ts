@@ -12,18 +12,6 @@ export const IDEA_TITLE_MAX_CODE_POINTS = TASK_TITLE_MAX_CODE_POINTS;
 export const IDEA_BODY_MAX_CODE_POINTS = TASK_DESCRIPTION_MAX_CODE_POINTS;
 export const IDEA_MAX_IMAGES = 10;
 
-/** The timestamp a date range filters on. */
-export const IDEA_DATE_KINDS = ["created", "updated"] as const;
-export type IdeaDateKind = (typeof IDEA_DATE_KINDS)[number];
-
-export const IDEA_SORT_FIELDS = ["updated", "created"] as const;
-export const IDEA_SORT_DIRECTIONS = ["asc", "desc"] as const;
-export type IdeaSortField = (typeof IDEA_SORT_FIELDS)[number];
-export type IdeaSortDirection = (typeof IDEA_SORT_DIRECTIONS)[number];
-/** A `field:direction` pair such as `updated:desc`, as carried by the `sort` query. */
-export type IdeaSort = `${IdeaSortField}:${IdeaSortDirection}`;
-export const IDEA_DEFAULT_SORT: IdeaSort = "updated:desc";
-
 /** The link card metadata fetched from the first URL in a note. */
 export type IdeaLinkPreview = {
   title: string;
@@ -80,8 +68,6 @@ export type IdeaErrorCode =
   | "INVALID_INPUT"
   | "INVALID_BULK_INPUT"
   | "INVALID_IMAGE"
-  | "INVALID_DATE"
-  | "INVALID_SORT"
   | "INVALID_URL"
   | "PREVIEW_FAILED"
   | "INVALID_STATE"
@@ -108,37 +94,6 @@ function isNullableString(value: unknown): value is string | null {
 
 export function isIdeaColor(value: unknown): value is IdeaColor {
   return typeof value === "string" && IDEA_COLORS.some((color) => color === value);
-}
-
-export function isIdeaDateKind(value: unknown): value is IdeaDateKind {
-  return typeof value === "string" && IDEA_DATE_KINDS.some((kind) => kind === value);
-}
-
-export function isIdeaSortField(value: unknown): value is IdeaSortField {
-  return typeof value === "string" && IDEA_SORT_FIELDS.some((field) => field === value);
-}
-
-export function isIdeaSortDirection(value: unknown): value is IdeaSortDirection {
-  return typeof value === "string" && IDEA_SORT_DIRECTIONS.some((direction) => direction === value);
-}
-
-/** Reads a `field:direction` sort; a bare field keeps the default descending direction. */
-export function parseIdeaSort(value: unknown): IdeaSort | null {
-  if (typeof value !== "string") return null;
-  const separator = value.indexOf(":");
-  const field = separator < 0 ? value : value.slice(0, separator);
-  const direction = separator < 0 ? "desc" : value.slice(separator + 1);
-  return isIdeaSortField(field) && isIdeaSortDirection(direction) ? `${field}:${direction}` : null;
-}
-
-export function ideaSortParts(sort: IdeaSort): { field: IdeaSortField; direction: IdeaSortDirection } {
-  const separator = sort.indexOf(":");
-  const field = sort.slice(0, separator);
-  const direction = sort.slice(separator + 1);
-  return {
-    field: isIdeaSortField(field) ? field : "updated",
-    direction: isIdeaSortDirection(direction) ? direction : "desc",
-  };
 }
 
 function hasIdeaPreviewFields(value: Record<string, unknown>): boolean {
@@ -248,39 +203,21 @@ export function noteMatchesFilter(note: IdeaNote, filter: IdeaFilter): boolean {
   return true;
 }
 
-/** Pinned notes first, then the requested sort, then id for a stable order. */
-export function sortIdeaNotesByQuery<T extends IdeaNote>(notes: readonly T[], sort: IdeaSort = IDEA_DEFAULT_SORT): T[] {
-  return [...notes].sort((left, right) => compareIdeaNotes(left, right, sort));
-}
-
-function ideaSortValue(note: IdeaNote, field: IdeaSortField): string {
-  return field === "created" ? note.created_at : note.updated_at;
-}
-
-export function compareIdeaNotes(left: IdeaNote, right: IdeaNote, sort: IdeaSort): number {
+/** Pinned notes first, then most recently updated, then id for a stable order. */
+export function compareIdeaNotes(left: IdeaNote, right: IdeaNote): number {
   const pinned = Number(right.pinned) - Number(left.pinned);
   if (pinned !== 0) return pinned;
-  const parts = ideaSortParts(sort);
-  const order = parts.direction === "asc" ? -1 : 1;
-  const values = ideaSortValue(right, parts.field).localeCompare(ideaSortValue(left, parts.field)) * order;
+  const values = right.updated_at.localeCompare(left.updated_at);
   return values !== 0 ? values : left.id.localeCompare(right.id);
 }
 
-/** Pinned notes first, then most recently updated, then id for a stable order. */
 export function sortIdeaNotes<T extends IdeaNote>(notes: readonly T[]): T[] {
-  return sortIdeaNotesByQuery(notes, IDEA_DEFAULT_SORT);
+  return [...notes].sort(compareIdeaNotes);
 }
 
 export type IdeaNoteQuery = {
   filter?: IdeaFilter;
   text?: string;
-  color?: IdeaColor;
-  dateKind?: IdeaDateKind;
-  /** Inclusive lower bound, as an ISO instant. */
-  from?: string;
-  /** Inclusive upper bound, as an ISO instant. */
-  to?: string;
-  sort?: IdeaSort;
 };
 
 function matchesText(note: IdeaNote, text: string): boolean {
@@ -289,18 +226,8 @@ function matchesText(note: IdeaNote, text: string): boolean {
   return `${note.title}\n${note.body}`.toLowerCase().includes(needle);
 }
 
-/** Date bounds compare as ISO instants, so a missing bound leaves that side open. */
-export function matchesIdeaDateRange(note: IdeaNote, kind: IdeaDateKind, from?: string, to?: string): boolean {
-  const value = ideaSortValue(note, kind);
-  if (from !== undefined && value < from) return false;
-  if (to !== undefined && value > to) return false;
-  return true;
-}
-
 export function matchesIdeaNoteQuery(note: IdeaNote, query: IdeaNoteQuery): boolean {
   if (!noteMatchesFilter(note, query.filter ?? "notes")) return false;
-  if (query.color !== undefined && note.color !== query.color) return false;
-  if (query.dateKind !== undefined && !matchesIdeaDateRange(note, query.dateKind, query.from, query.to)) return false;
   return matchesText(note, query.text ?? "");
 }
 

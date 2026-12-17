@@ -1,17 +1,20 @@
 import { expect, test } from "./fixtures";
 import { signIn } from "./task-helpers";
 
-test("shows the seven colors, the new memo button and the agreed wording (BDD-TM-037)", async ({ page }) => {
+test("hides the removed filter panel and keeps the new memo button and agreed wording (BDD-TM-037)", async ({ page }) => {
   await signIn(page);
   await page.goto("/ideas");
 
-  // The colour chips are always visible under the toolbar.
-  await expect(page.locator("[data-idea-chips]")).toBeVisible();
-  await expect(page.locator("[data-idea-color-filter]")).toHaveCount(7);
-  await expect(page.locator('[data-idea-color-filter="all"]')).toHaveCount(0);
-  await expect(page.locator("[data-idea-date-form]")).toBeVisible();
-  await expect(page.locator("[data-idea-sort-field]")).toBeVisible();
-  await expect(page.locator("[data-idea-saved-searches]")).toBeVisible();
+  for (const selector of [
+    "[data-idea-chips]",
+    "[data-idea-color-filter]",
+    "[data-idea-date-form]",
+    "[data-idea-sort-field]",
+    "[data-idea-saved-searches]",
+  ]) {
+    await expect(page.locator(selector)).toHaveCount(0);
+  }
+  await expect(page.getByText("保存した検索")).toHaveCount(0);
 
   await expect(page.locator("[data-idea-search-input]")).toHaveAttribute(
     "placeholder",
@@ -27,16 +30,15 @@ test("shows the seven colors, the new memo button and the agreed wording (BDD-TM
   await expect(page.getByText("📋 Ctrl+V で画像を貼り付け")).toBeVisible();
 });
 
-test("clears the color filter when the active color is pressed again (BDD-TM-037)", async ({ page }) => {
+test("keeps the removed filter state out of localStorage (BDD-TM-037)", async ({ page }) => {
   await signIn(page);
-  await page.goto("/ideas");
+  await page.goto("/ideas?color=red&sort=created:asc&dateKind=created&from=2000-01-01");
 
-  await page.locator('[data-idea-color-filter="red"]').click();
-  await expect(page).toHaveURL(/[?&]color=red/);
-
-  await page.locator('[data-idea-color-filter="red"]').click();
-  await expect(page).not.toHaveURL(/[?&]color=red/);
-  await expect(page.locator("[data-idea-color-filter]")).toHaveCount(7);
+  await expect(page.locator("[data-idea-color-filter]")).toHaveCount(0);
+  await expect(page.locator("[data-idea-chips]")).toHaveCount(0);
+  const keys = await page.evaluate(() => Object.keys(window.localStorage));
+  expect(keys).not.toContain("idea-sort:v1");
+  expect(keys).not.toContain("idea-saved-searches:v1");
 });
 
 test("clears the search from the × control (BDD-TM-037)", async ({ page }) => {

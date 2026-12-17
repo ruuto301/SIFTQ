@@ -9,6 +9,11 @@ async function gotoIdeas(page: Page): Promise<void> {
 }
 
 async function createNote(page: Page, title: string, body = "本文"): Promise<string> {
+  const note = await createNoteRecord(page, title, body);
+  return note.id;
+}
+
+async function createNoteRecord(page: Page, title: string, body = "本文"): Promise<{ id: string; updated_at: string }> {
   return page.evaluate(async ({ title, body }) => {
     const response = await fetch("/api/ideas/notes", {
       method: "POST",
@@ -17,10 +22,17 @@ async function createNote(page: Page, title: string, body = "本文"): Promise<s
     });
     if (!response.ok) throw new Error(`create note failed: ${response.status}`);
     const note: unknown = await response.json();
-    if (typeof note !== "object" || note === null || !("id" in note) || typeof note.id !== "string") {
-      throw new Error("note id is missing");
+    if (
+      typeof note !== "object" ||
+      note === null ||
+      !("id" in note) ||
+      typeof note.id !== "string" ||
+      !("updated_at" in note) ||
+      typeof note.updated_at !== "string"
+    ) {
+      throw new Error("note id or updated_at is missing");
     }
-    return note.id;
+    return { id: note.id, updated_at: note.updated_at };
   }, { title, body });
 }
 
@@ -200,50 +212,57 @@ test("orders the bulk bar for normal and trash views (Issue #831)", async ({ pag
   await expect(bar.locator("[data-idea-bulk-pin]")).toHaveCount(0);
 });
 
-test("keeps filter chip labels horizontal and the save button readable (Issue #831)", async ({ page }) => {
+test("orders the main column as search, composer, then memo list without the filter panel (Issue #833)", async ({ page }) => {
   await gotoIdeas(page);
-  const chip = page.locator("[data-idea-chips]");
-  await expect(chip.locator("[data-idea-date-form]")).toBeVisible();
-  await expect(chip.locator("[data-idea-sort-field]")).toBeVisible();
-  await expect(chip.locator("[data-idea-saved-save]")).toBeVisible();
-  const metrics = await page.evaluate(() => {
-    const need = (selector: string): HTMLElement => {
-      const element = document.querySelector<HTMLElement>(selector);
+  for (const selector of [
+    "[data-idea-chips]",
+    "[data-idea-color-filter]",
+    "[data-idea-date-form]",
+    "[data-idea-sort-field]",
+    "[data-idea-saved-searches]",
+  ]) {
+    await expect(page.locator(selector)).toHaveCount(0);
+  }
+
+  const positions = await page.evaluate(() => {
+    const top = (selector: string): number => {
+      const element = document.querySelector(selector);
       if (element === null) throw new Error("missing element: " + selector);
-      return element;
+      return element.getBoundingClientRect().top;
     };
-    const rows = Array.from(document.querySelectorAll<HTMLElement>(".idea-dates__row, .idea-sort__row")).map((row) => {
-      const label = row.querySelector<HTMLElement>(":scope > span");
-      const control = row.querySelector<HTMLElement>(':scope > select, :scope > input[type="date"]');
-      if (label === null || control === null) throw new Error("row control is missing");
-      const labelBox = label.getBoundingClientRect();
-      const controlBox = control.getBoundingClientRect();
-      return {
-        labelRight: labelBox.right,
-        controlLeft: controlBox.left,
-        labelCenter: labelBox.top + labelBox.height / 2,
-        controlCenter: controlBox.top + controlBox.height / 2,
-        whiteSpace: getComputedStyle(label).whiteSpace,
-      };
-    });
-    const save = need("[data-idea-saved-save]");
     return {
-      rows,
-      save: { width: save.getBoundingClientRect().width, height: save.getBoundingClientRect().height },
-      dateDisplay: getComputedStyle(need("[data-idea-chips] [data-idea-date-form]")).display,
-      sortDisplay: getComputedStyle(need("[data-idea-chips] [data-idea-sort]")).display,
-      savedDisplay: getComputedStyle(need("[data-idea-saved-searches]")).display,
+      search: top(".idea-toolbar"),
+      composer: top("[data-idea-composer]"),
+      grid: top("[data-idea-grid]"),
     };
   });
-  expect(metrics.rows.length).toBeGreaterThanOrEqual(5);
-  for (const row of metrics.rows) {
-    expect(row.whiteSpace).toBe("nowrap");
-    expect(row.labelRight).toBeLessThanOrEqual(row.controlLeft + 2);
-    expect(Math.abs(row.labelCenter - row.controlCenter)).toBeLessThan(8);
-  }
-  expect(metrics.save.width).toBeGreaterThanOrEqual(24);
-  expect(metrics.save.height).toBeGreaterThanOrEqual(24);
-  expect(metrics.dateDisplay).toBe("grid");
-  expect(metrics.sortDisplay).toBe("grid");
-  expect(metrics.savedDisplay).toBe("grid");
+  expect(positions.search).toBeLessThan(positions.composer);
+  expect(positions.composer).toBeLessThan(positions.grid);
+});
+
+test("shows pinned notes first and then the most recently updated (Issue #833)", async ({ page }) => {
+  await gotoIdeas(page);
+  const prefix = `order ${Date.now()}`;
+  const olderTitle = `${prefix} older`;
+  const newerTitle = `${prefix} newer`;
+  const older = await createNoteRecord(page, olderTitle, "old");
+  await expect.poll(() => Date.now()).toBeGreaterThan(Date.parse(older.updated_at));
+  const newer = await createNoteRecord(page, newerTitle, "new");
+  expect(Date.parse(newer.updated_at)).toBeGreaterThan(Date.parse(older.updated_at));
+  await page.goto(`/ideas?q=${encodeURIComponent(prefix)}`);
+  await expect(page.locator(".idea-card").first()).toContainText(newerTitle);
+
+  const status = await page.evaluate(async (id) => {
+    const response = await fetch(`/api/ideas/notes/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ pinned: true }),
+    });
+    return response.status;
+  }, older.id);
+  expect(status).toBe(200);
+  await page.goto(`/ideas?q=${encodeURIComponent(prefix)}`);
+  await expect(page.locator(".idea-card").first()).toContainText(olderTitle);
+  await expect(page.locator(".idea-card")).toHaveCount(2);
+  await expect(page.locator(`[data-idea-id="${newer.id}"]`)).toHaveCount(1);
 });

@@ -14,20 +14,15 @@ import {
   isDeleted,
   isIdeaBodyValid,
   isIdeaColor,
-  isIdeaDateKind,
   isIdeaImage,
   isIdeaImagePositionValid,
   isIdeaNote,
   hasIdeaNoteContent,
   isIdeaTitleValid,
-  matchesIdeaDateRange,
-  ideaSortParts,
   noteMatchesFilter,
   parseIdeaNotePatch,
-  parseIdeaSort,
   setNoteDeleted,
   sortIdeaNotes,
-  sortIdeaNotesByQuery,
 } from "../src/idea";
 
 function noteFixture(overrides: Partial<IdeaNote> = {}): IdeaNote {
@@ -143,10 +138,18 @@ describe("sortIdeaNotes", () => {
 
     expect(sortIdeaNotes(notes).map((note) => note.id)).toEqual(["b", "a", "c"]);
   });
+
+  it("breaks updated_at ties by id", () => {
+    const first = noteFixture({ id: "b" });
+    const second = noteFixture({ id: "a" });
+
+    expect(sortIdeaNotes([first, second]).map((note) => note.id)).toEqual(["a", "b"]);
+    expect(compareIdeaNotes(first, second)).toBeGreaterThan(0);
+  });
 });
 
 describe("filterIdeaNotes", () => {
-  it("filters by pin state, color, and text", () => {
+  it("filters by pin state and text", () => {
     const notes = [
       noteFixture({ id: "pinned-blue", color: "blue", pinned: true, title: "Alpha" }),
       noteFixture({ id: "plain", body: "alpha beta" }),
@@ -154,7 +157,6 @@ describe("filterIdeaNotes", () => {
 
     expect(filterIdeaNotes(notes, { filter: "pinned" }).map((note) => note.id)).toEqual(["pinned-blue"]);
     expect(filterIdeaNotes(notes, { filter: "unpinned" }).map((note) => note.id)).toEqual(["plain"]);
-    expect(filterIdeaNotes(notes, { color: "blue" }).map((note) => note.id)).toEqual(["pinned-blue"]);
     expect(filterIdeaNotes(notes, { text: "Alpha" }).map((note) => note.id)).toEqual(["pinned-blue", "plain"]);
   });
 });
@@ -239,61 +241,6 @@ describe("createIdeaImage", () => {
   it("rejects an empty image id and a non-positive position", () => {
     expect(createIdeaImage(imageFixture({ image_id: "" }))).toEqual({ ok: false, error: { code: "INVALID_IMAGE" } });
     expect(createIdeaImage(imageFixture({ position: 0 }))).toEqual({ ok: false, error: { code: "INVALID_IMAGE" } });
-  });
-});
-
-describe("Ideas date range", () => {
-  it("includes both bounds and follows the chosen timestamp", () => {
-    const note = noteFixture({ created_at: "2026-01-10T00:00:00.000Z", updated_at: "2026-02-10T00:00:00.000Z" });
-
-    expect(matchesIdeaDateRange(note, "created", "2026-01-10T00:00:00.000Z", "2026-01-10T00:00:00.000Z")).toBe(true);
-    expect(matchesIdeaDateRange(note, "created", "2026-01-11T00:00:00.000Z", undefined)).toBe(false);
-    expect(matchesIdeaDateRange(note, "updated", "2026-02-10T00:00:00.000Z", undefined)).toBe(true);
-    expect(matchesIdeaDateRange(note, "updated", undefined, "2026-01-31T00:00:00.000Z")).toBe(false);
-  });
-
-  it("filters notes through the query", () => {
-    const notes = [
-      noteFixture({ id: "old", created_at: "2025-12-01T00:00:00.000Z" }),
-      noteFixture({ id: "new", created_at: "2026-06-01T00:00:00.000Z" }),
-    ];
-
-    expect(filterIdeaNotes(notes, { dateKind: "created", from: "2026-01-01T00:00:00.000Z" }).map((note) => note.id)).toEqual([
-      "new",
-    ]);
-    expect(isIdeaDateKind("updated")).toBe(true);
-    expect(isIdeaDateKind("deleted")).toBe(false);
-  });
-});
-
-describe("Ideas sort order", () => {
-  it("parses a field and direction", () => {
-    expect(parseIdeaSort("updated:desc")).toBe("updated:desc");
-    expect(parseIdeaSort("created")).toBe("created:desc");
-    expect(parseIdeaSort("created:asc")).toBe("created:asc");
-    expect(parseIdeaSort("updated:sideways")).toBeNull();
-    expect(parseIdeaSort("deleted:asc")).toBeNull();
-    expect(parseIdeaSort(undefined)).toBeNull();
-    expect(ideaSortParts("created:asc")).toEqual({ field: "created", direction: "asc" });
-  });
-
-  it("keeps pinned notes first and orders the rest by the requested sort", () => {
-    const notes = [
-      noteFixture({ id: "a", created_at: "2026-01-01T00:00:00.000Z" }),
-      noteFixture({ id: "b", created_at: "2026-01-03T00:00:00.000Z" }),
-      noteFixture({ id: "c", created_at: "2026-01-02T00:00:00.000Z", pinned: true }),
-    ];
-
-    expect(sortIdeaNotesByQuery(notes, "created:asc").map((note) => note.id)).toEqual(["c", "a", "b"]);
-    expect(sortIdeaNotesByQuery(notes, "created:desc").map((note) => note.id)).toEqual(["c", "b", "a"]);
-  });
-
-  it("compares two notes in both directions", () => {
-    const older = noteFixture({ id: "older", updated_at: "2026-01-01T00:00:00.000Z" });
-    const newer = noteFixture({ id: "newer", updated_at: "2026-01-02T00:00:00.000Z" });
-
-    expect(compareIdeaNotes(older, newer, "updated:asc")).toBeLessThan(0);
-    expect(compareIdeaNotes(older, newer, "updated:desc")).toBeGreaterThan(0);
   });
 });
 

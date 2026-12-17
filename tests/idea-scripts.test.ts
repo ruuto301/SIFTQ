@@ -7,9 +7,10 @@ describe("Ideas browser script", () => {
     expect(scriptDiagnostics(IDEA_SCRIPT)).toEqual([]);
   });
 
-  it("persists the sort and saved searches in localStorage", () => {
-    expect(IDEA_SCRIPT).toContain("idea-sort:v1");
-    expect(IDEA_SCRIPT).toContain("idea-saved-searches:v1");
+  it("does not keep sort or saved searches in localStorage", () => {
+    expect(IDEA_SCRIPT).not.toContain("idea-sort:v1");
+    expect(IDEA_SCRIPT).not.toContain("idea-saved-searches:v1");
+    expect(IDEA_SCRIPT).not.toContain("localStorage");
     // The theme switch is gone: the memo colors are fixed.
     expect(IDEA_SCRIPT).not.toContain("idea-theme:v1");
     expect(IDEA_SCRIPT).not.toContain("data-theme");
@@ -34,9 +35,12 @@ describe("Ideas browser script", () => {
     expect(IDEA_SCRIPT).toContain("if (scroll && scroll.scrollTop !== savedScrollTop) scroll.scrollTop = savedScrollTop;");
   });
 
-  it("converts the date range to browser-local bounds", () => {
-    expect(IDEA_SCRIPT).toContain("data-idea-date-form");
-    expect(IDEA_SCRIPT).toContain("toISOString");
+  it("drops the filter panel hooks", () => {
+    expect(IDEA_SCRIPT).not.toContain("data-idea-date-form");
+    expect(IDEA_SCRIPT).not.toContain("data-idea-sort-field");
+    expect(IDEA_SCRIPT).not.toContain("data-idea-color-filter");
+    expect(IDEA_SCRIPT).not.toContain("data-idea-saved-searches");
+    expect(IDEA_SCRIPT).not.toContain("data-idea-chips");
   });
 
   it("auto-fetches the link preview when the detail dialog opens", () => {

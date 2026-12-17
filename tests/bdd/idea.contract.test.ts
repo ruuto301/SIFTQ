@@ -5,7 +5,7 @@ import { createMemoryIdeaRepository } from "../../src/preview/MemoryIdeaReposito
 import { createMemoryImageRepository } from "../../src/repository/image-repository";
 import { createMemoryTaskRepository } from "../../src/preview/MemoryTaskRepository";
 import { createMemoryDsMemoRepository } from "../../src/preview/MemoryDsMemoRepository";
-import { IDEA_MAX_IMAGES, isIdeaNote } from "../../src/idea";
+import { IDEA_MAX_IMAGES, createIdeaNote, isIdeaNote } from "../../src/idea";
 import type { IdeaNote } from "../../src/idea";
 import type { IdeaRepository } from "../../src/repository/idea-repository";
 import type { ImageRepository } from "../../src/repository/image-repository";
@@ -59,6 +59,19 @@ async function createNote(title: string, body = "", color = "default"): Promise<
   return readNote(response);
 }
 
+async function insertNoteAt(
+  id: string,
+  title: string,
+  created_at: string,
+  updated_at: string,
+  pinned = false,
+): Promise<void> {
+  const created = createIdeaNote({ id, owner_id: "local", title, pinned, created_at });
+  if (!created.ok) throw new Error("expected a valid note fixture");
+  const inserted = await repo.insert({ ...created.value, updated_at });
+  if (!inserted.ok) throw new Error("expected the fixture insert to succeed");
+}
+
 async function bulk(action: string, ids: readonly string[]) {
   return jsonRequest("/api/ideas/notes/bulk", "POST", { ids, action });
 }
@@ -97,14 +110,13 @@ describe("Ideas notes API", () => {
     expect(await readNote(response)).toEqual(expect.objectContaining({ title: "", body: "本文だけのメモ" }));
   });
 
-  it("filters by pin state, color, and text", async () => {
+  it("filters by pin state and text", async () => {
     const alpha = await createNote("Alpha", "first", "blue");
     const beta = await createNote("Beta", "second", "red");
     await jsonRequest(`/api/ideas/notes/${beta.id}`, "PATCH", { pinned: true });
 
     expect((await readNotes(await request("/api/ideas/notes?filter=pinned"))).map((note) => note.id)).toEqual([beta.id]);
     expect((await readNotes(await request("/api/ideas/notes?filter=unpinned"))).map((note) => note.id)).toEqual([alpha.id]);
-    expect((await readNotes(await request("/api/ideas/notes?color=red"))).map((note) => note.id)).toEqual([beta.id]);
     expect((await readNotes(await request("/api/ideas/notes?q=second"))).map((note) => note.id)).toEqual([beta.id]);
   });
 });
@@ -312,22 +324,25 @@ describe("Ideas note images API", () => {
 });
 
 describe("Ideas screen follows the agreed mock (BDD-TM-037)", () => {
-  it("renders the seven color filters without an all-colors chip", async () => {
+  it("does not render the removed filter panel", async () => {
     const html = await (await request("/ideas")).text();
 
-    for (const color of ["default", "red", "orange", "yellow", "green", "blue", "purple"]) {
-      expect(html).toContain(`data-idea-color-filter="${color}"`);
+    for (const selector of [
+      "data-idea-chips",
+      "data-idea-color-filter",
+      "data-idea-date-form",
+      "data-idea-date-kind",
+      "data-idea-sort-field",
+      "data-idea-sort-direction",
+      "data-idea-saved-searches",
+      "data-idea-saved-list",
+    ]) {
+      expect(html).not.toContain(selector);
     }
-    expect(html).not.toContain('data-idea-color-filter="all"');
-    expect(html).not.toContain("idea-color-filter__dot--all");
-  });
-
-  it("lets the active color clear the filter instead of adding an all-colors chip", async () => {
-    const html = await (await request("/ideas?color=red")).text();
-
-    // The active swatch links back to the unfiltered list.
-    expect(html).toContain('href="/ideas?filter=notes" data-idea-color-filter="red"');
-    expect(html).toContain('aria-label="red の絞り込みを解除"');
+    expect(html).not.toContain("保存した検索");
+    expect(html).not.toContain("期間");
+    expect(html).not.toContain("並び順");
+    expect(html).not.toContain("色で絞り込む");
   });
 
   it("renders the Keep-style composer and search wording", async () => {
@@ -350,54 +365,23 @@ describe("Ideas screen follows the agreed mock (BDD-TM-037)", () => {
   });
 });
 
-describe("Ideas date range and sort API", () => {
-  it("filters by the created date range with inclusive bounds", async () => {
-    const first = await createNote("古いメモ");
-    const second = await createNote("新しいメモ");
-    const both = [first.id, second.id].sort();
+describe("Ideas fixed order and removed query params", () => {
+  it("orders pinned notes first and then by updated_at descending", async () => {
+    await insertNoteAt("old", "古いメモ", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z");
+    await insertNoteAt("new", "新しいメモ", "2026-01-02T00:00:00.000Z", "2026-02-01T00:00:00.000Z");
+    await insertNoteAt("pinned", "ピン留め", "2026-01-03T00:00:00.000Z", "2026-01-01T00:00:00.000Z", true);
 
-    const future = "2999-01-01";
-    const past = "2000-01-01";
-
-    expect((await readNotes(await request(`/api/ideas/notes?dateKind=created&from=${past}`))).map((note) => note.id).sort()).toEqual(both);
-    expect(await readNotes(await request(`/api/ideas/notes?dateKind=created&from=${future}`))).toEqual([]);
-    expect(await readNotes(await request(`/api/ideas/notes?dateKind=created&to=${past}`))).toEqual([]);
-    expect((await readNotes(await request(`/api/ideas/notes?dateKind=created&to=${future}`)))).toHaveLength(2);
+    const notes = await readNotes(await request("/api/ideas/notes"));
+    expect(notes.map((note) => note.id)).toEqual(["pinned", "new", "old"]);
   });
 
-  it("filters by the updated date range", async () => {
-    const note = await createNote("更新対象");
-    await jsonRequest(`/api/ideas/notes/${note.id}`, "PATCH", { title: "更新済み" });
+  it("ignores removed color, date, and sort query parameters", async () => {
+    const red = await createNote("Red", "body", "red");
+    const blue = await createNote("Blue", "body", "blue");
 
-    expect((await readNotes(await request("/api/ideas/notes?dateKind=updated&from=2000-01-01"))).map((item) => item.id)).toEqual([
-      note.id,
-    ]);
-    expect(await readNotes(await request("/api/ideas/notes?dateKind=updated&from=2999-01-01"))).toEqual([]);
-  });
-
-  it("rejects malformed date and sort values", async () => {
-    expect((await request("/api/ideas/notes?from=not-a-date")).status).toBe(400);
-    expect((await request("/api/ideas/notes?dateKind=deleted")).status).toBe(400);
-    expect((await request("/api/ideas/notes?sort=updated:sideways")).status).toBe(400);
-    expect((await request("/api/ideas/notes?sort=deleted:asc")).status).toBe(400);
-    expect((await request("/api/ideas/notes?sort=created:asc")).status).toBe(200);
-  });
-
-  it("orders notes by the requested field and direction", async () => {
-    await createNote("A");
-    const middle = await createNote("B");
-    await jsonRequest(`/api/ideas/notes/${middle.id}`, "PATCH", { title: "B 更新" });
-    await createNote("C");
-
-    const readTimes = async (sort: string, field: "created_at" | "updated_at") =>
-      (await readNotes(await request(`/api/ideas/notes?sort=${sort}`))).map((note) => note[field]);
-
-    const ascending = await readTimes("updated:asc", "updated_at");
-    expect(ascending).toEqual([...ascending].sort());
-    const descending = await readTimes("updated:desc", "updated_at");
-    expect(descending).toEqual([...descending].sort().reverse());
-    const created = await readTimes("created:asc", "created_at");
-    expect(created).toEqual([...created].sort());
+    const response = await request("/api/ideas/notes?color=red&dateKind=updated&from=2999-01-01&sort=created:asc");
+    expect(response.status).toBe(200);
+    expect((await readNotes(response)).map((note) => note.id).sort()).toEqual([blue.id, red.id].sort());
   });
 });
 
@@ -459,20 +443,20 @@ describe("Ideas link preview API", () => {
 });
 
 describe("Ideas phase 3 screen controls", () => {
-  it("shows the color, date, sort and saved search chips under the toolbar", async () => {
+  it("renders the sidebar links without the removed filter panel", async () => {
     const html = await (await request("/ideas")).text();
 
-    expect(html).toContain("data-idea-chips");
+    expect(html).not.toContain("data-idea-chips");
     expect(html).not.toContain("data-idea-filter-menu");
     expect(html).not.toContain("data-idea-menu");
-    expect(html).toContain("data-idea-date-form");
-    expect(html).toContain("data-idea-date-kind");
-    expect(html).toContain("data-idea-sort-field");
-    expect(html).toContain("data-idea-saved-searches");
+    expect(html).not.toContain("data-idea-date-form");
+    expect(html).not.toContain("data-idea-date-kind");
+    expect(html).not.toContain("data-idea-sort-field");
+    expect(html).not.toContain("data-idea-saved-searches");
     expect(html).toContain('href="/ideas?filter=pinned"');
     expect(html).toContain('href="/ideas?filter=unpinned"');
     expect(html).not.toContain("data-idea-theme");
-    expect(html).toContain('data-idea-sort="updated:desc"');
+    expect(html).not.toContain("data-idea-sort=");
   });
 
   it("renders non-editable cards with click-to-open detail and hover actions", async () => {
@@ -495,27 +479,25 @@ describe("Ideas phase 3 screen controls", () => {
     expect(cardActions).not.toContain("<path d=\"M16 12V4h1V2H7v2h1v8l-2 2v2h5.8v6h2.4v-6H20v-2z\" fill=");
   });
 
-  it("shows the active date range with its clear control", async () => {
-    const html = await (await request("/ideas?dateKind=updated&from=2026-01-01&to=2026-01-31")).text();
+  it("drops removed parameters from the sidebar links", async () => {
+    const html = await (await request("/ideas?q=memo&color=red&sort=created:asc&dateKind=updated&from=2026-01-01")).text();
 
-    expect(html).toContain("data-idea-date-active");
-    expect(html).toContain("data-idea-date-clear");
-    expect(html).toContain("2026-01-01");
+    expect(html).toContain("q=memo");
+    expect(html).not.toContain("color=red");
+    expect(html).not.toContain("sort=created");
+    expect(html).not.toContain("dateKind=updated");
+    expect(html).not.toContain("from=2026-01-01");
   });
 
-  it("keeps the sort parameter in the sidebar links", async () => {
-    const html = await (await request("/ideas?sort=created:asc")).text();
-
-    expect(html).toContain("sort=created%3Aasc");
-  });
-
-  it("serves the phase 3 client hooks in /idea.js", async () => {
+  it("serves the phase 3 client hooks in /idea.js without the removed panel", async () => {
     const body = await (await request("/idea.js")).text();
 
     expect(body).toContain("/preview");
-    expect(body).toContain("idea-saved-searches:v1");
+    expect(body).not.toContain("idea-saved-searches:v1");
+    expect(body).not.toContain("idea-sort:v1");
     expect(body).not.toContain("idea-theme:v1");
-    expect(body).toContain("data-idea-date-form");
+    expect(body).not.toContain("data-idea-date-form");
+    expect(body).not.toContain("data-idea-saved-searches");
     expect(body).toContain("data-idea-detail");
   });
 });

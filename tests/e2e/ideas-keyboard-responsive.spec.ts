@@ -83,7 +83,7 @@ test("filters by pinned and unpinned from the sidebar (BDD-TM-037)", async ({ pa
   await expect(page.locator(".idea-card")).toContainText(`${prefix} plain`);
 });
 
-test("scrolls filter chips horizontally and opens the sidebar as a drawer on mobile (BDD-TM-050)", async ({ page }) => {
+test("opens the sidebar as a drawer on mobile without horizontal overflow (BDD-TM-050)", async ({ page }) => {
   await gotoIdeas(page);
   await page.setViewportSize({ width: 390, height: 844 });
 
@@ -96,13 +96,7 @@ test("scrolls filter chips horizontally and opens the sidebar as a drawer on mob
   await page.locator("[data-idea-sidebar-close]").click();
   await expect(page.locator("[data-idea-sidebar-backdrop]")).toBeHidden();
 
-  const chips = page.locator("[data-idea-chips]");
-  const overflow = await chips.evaluate((element) => ({
-    clientWidth: element.clientWidth,
-    scrollWidth: element.scrollWidth,
-    overflowX: getComputedStyle(element).overflowX,
-  }));
-  expect(overflow.overflowX).toBe("auto");
-  expect(overflow.scrollWidth).toBeGreaterThan(overflow.clientWidth);
+  await expect(page.locator("[data-idea-chips]")).toHaveCount(0);
+  await expect(page.locator("[data-idea-color-filter]")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
