@@ -11,6 +11,7 @@ describe("Ideas browser script", () => {
     expect(IDEA_SCRIPT).not.toContain("idea-sort:v1");
     expect(IDEA_SCRIPT).not.toContain("idea-saved-searches:v1");
     expect(IDEA_SCRIPT).not.toContain("localStorage");
+    expect(IDEA_SCRIPT).not.toContain("sessionStorage");
     // The theme switch is gone: the memo colors are fixed.
     expect(IDEA_SCRIPT).not.toContain("idea-theme:v1");
     expect(IDEA_SCRIPT).not.toContain("data-theme");
@@ -63,13 +64,21 @@ describe("Ideas browser script", () => {
 });
 
 describe("Ideas Keep UX browser script", () => {
-  it("autosaves the composer after 800ms and inserts the card without a reload", () => {
-    expect(IDEA_SCRIPT).toContain("function ideaComposerScheduleSave(composer)");
-    expect(IDEA_SCRIPT).toContain("}, 800)");
+  it("saves the composer only on explicit save and inserts the card without a reload", () => {
+    expect(IDEA_SCRIPT).not.toContain("ideaComposerScheduleSave");
+    expect(IDEA_SCRIPT).not.toContain("}, 800)");
+    expect(IDEA_SCRIPT).toContain("function saveIdeaComposer(composer)");
     expect(IDEA_SCRIPT).toContain("function ideaPrependCard(card)");
     expect(IDEA_SCRIPT).toContain("function ideaCardNode(note, attachments, images)");
     expect(IDEA_SCRIPT).toContain("resetIdeaComposer(composer);");
     expect(IDEA_SCRIPT).not.toContain('window.location.assign("/ideas")');
+  });
+
+  it("toggles the composer color palette and collapsed quick actions", () => {
+    expect(IDEA_SCRIPT).toContain("function setIdeaComposerPalette(composer, open)");
+    expect(IDEA_SCRIPT).toContain("data-idea-composer-palette");
+    expect(IDEA_SCRIPT).toContain("data-idea-composer-quick-palette");
+    expect(IDEA_SCRIPT).toContain("data-idea-composer-quick-image");
   });
 
   it("opens the detail dialog from a card click instead of inline editing", () => {
@@ -107,6 +116,7 @@ describe("Ideas Keep UX browser script", () => {
     expect(IDEA_SCRIPT).toContain("[data-idea-bulk-bar]");
     expect(IDEA_SCRIPT).toContain("data-idea-bulk-color");
     expect(IDEA_SCRIPT).toContain("[data-idea-select]");
+    expect(IDEA_SCRIPT).toContain("search.hidden = selected.length > 0;");
     expect(IDEA_SCRIPT).toContain("initializeIdeaKeyboard(page)");
     expect(IDEA_SCRIPT).toContain("event.key === \"/\"");
     expect(IDEA_SCRIPT).toContain("event.key === \"n\"");
