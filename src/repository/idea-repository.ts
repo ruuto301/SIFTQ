@@ -8,6 +8,7 @@ export interface IdeaRepository {
   list(owner_id: string, query?: IdeaNoteQuery): Promise<Result<IdeaNote[], IdeaRepositoryError>>;
   counts(owner_id: string): Promise<Result<IdeaNoteCounts, IdeaRepositoryError>>;
   find(id: string, owner_id: string): Promise<Result<IdeaNote | undefined, IdeaRepositoryError>>;
+  findTrash(id: string, owner_id: string): Promise<Result<IdeaNote | undefined, IdeaRepositoryError>>;
   insert(note: IdeaNote): Promise<Result<IdeaNote, IdeaRepositoryError>>;
   update(note: IdeaNote): Promise<Result<IdeaNote, IdeaRepositoryError>>;
   remove(id: string, owner_id: string): Promise<Result<null, IdeaRepositoryError>>;
@@ -18,14 +19,11 @@ export interface IdeaRepository {
   ): Promise<Result<IdeaNote[], IdeaRepositoryError>>;
   bulkPin(ids: readonly string[], owner_id: string, pinned: boolean): Promise<Result<IdeaNote[], IdeaRepositoryError>>;
   bulkRemove(ids: readonly string[], owner_id: string): Promise<Result<null, IdeaRepositoryError>>;
-  bulkArchive(
-    ids: readonly string[],
-    owner_id: string,
-    archived: boolean,
-  ): Promise<Result<IdeaNote[], IdeaRepositoryError>>;
   bulkTrash(ids: readonly string[], owner_id: string, deleted: boolean): Promise<Result<IdeaNote[], IdeaRepositoryError>>;
   purge(ids: readonly string[], owner_id: string): Promise<Result<null, IdeaRepositoryError>>;
+  listExpiredTrash(owner_id: string, cutoff: string): Promise<Result<IdeaNote[], IdeaRepositoryError>>;
   listImages(note_id: string, owner_id: string): Promise<Result<IdeaImage[], IdeaRepositoryError>>;
+  referencesImage(image_id: string, owner_id: string): Promise<Result<boolean, IdeaRepositoryError>>;
   insertImage(link: IdeaImage): Promise<Result<IdeaImage, IdeaRepositoryError>>;
   removeImage(id: string, owner_id: string): Promise<Result<null, IdeaRepositoryError>>;
   countImages(note_id: string, owner_id: string): Promise<Result<number, IdeaRepositoryError>>;

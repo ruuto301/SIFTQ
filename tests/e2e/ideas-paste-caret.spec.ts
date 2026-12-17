@@ -62,9 +62,7 @@ async function createIdea(page: Page, title: string, body: string): Promise<void
 
 async function openDetail(page: Page, title: string): Promise<void> {
   const card = page.locator(".idea-card").filter({ hasText: title });
-  await card.hover();
-  await card.locator("[data-idea-card-more] summary").click();
-  await card.locator("[data-idea-detail-open]").click();
+  await card.locator(".idea-card__title").click();
   await expect(page.locator("[data-idea-detail-dialog]")).toBeVisible();
 }
 

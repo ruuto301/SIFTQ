@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it } from "vite-plus/test";
 import app from "../../src/index";
 import { SESSION_COOKIE_NAME, createSession } from "../../src/auth";
 import { createMemoryIdeaRepository } from "../../src/preview/MemoryIdeaRepository";
+import { createMemoryTaskRepository } from "../../src/preview/MemoryTaskRepository";
+import { createMemoryDsMemoRepository } from "../../src/preview/MemoryDsMemoRepository";
+import { createMemoryImageRepository } from "../../src/repository/image-repository";
 import {
   IDEA_ATTACHMENT_FILE_MAX_BYTES,
   IDEA_ATTACHMENT_IMAGE_MAX_BYTES,
@@ -21,6 +24,9 @@ const HTML = new TextEncoder().encode('<!doctype html><html><body><script>alert(
 
 let repo: IdeaRepository;
 let bucket: MemoryAttachmentBucket;
+const tasks = createMemoryTaskRepository();
+const dsMemos = createMemoryDsMemoRepository();
+const images = createMemoryImageRepository();
 
 beforeEach(() => {
   repo = createMemoryIdeaRepository();
@@ -31,7 +37,7 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
   const cookie = await createSession(SECRET, Date.now() + 60_000);
   const headers = new Headers(init.headers);
   headers.set("Cookie", `${SESSION_COOKIE_NAME}=${cookie}`);
-  return app.request(path, { ...init, headers }, { SESSION_SECRET: SECRET, IDEA_REPOSITORY: repo, ATTACHMENTS: bucket });
+  return app.request(path, { ...init, headers }, { SESSION_SECRET: SECRET, IDEA_REPOSITORY: repo, ATTACHMENTS: bucket, TASK_REPOSITORY: tasks, DS_MEMO_REPOSITORY: dsMemos, IMAGE_REPOSITORY: images });
 }
 
 async function createNote(title: string): Promise<string> {
@@ -43,6 +49,14 @@ async function createNote(title: string): Promise<string> {
   expect(response.status).toBe(201);
   const note: { id: string } = await response.json();
   return note.id;
+}
+
+function bulkAction(noteId: string, action: string): Promise<Response> {
+  return request("/api/ideas/notes/bulk", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ids: [noteId], action }),
+  });
 }
 
 function upload(noteId: string, name: string, type: string, bytes: Uint8Array): Promise<Response> {
@@ -238,14 +252,31 @@ function fakeAttachment(id: string, noteId: string, position: number, bytes: num
 }
 
 describe("Ideas attachment management", () => {
-  it("soft-deletes an attachment and stops serving it", async () => {
+  it("soft-deletes an attachment and removes its R2 object", async () => {
     const noteId = await createNote("削除");
     const attachment = await uploaded(await upload(noteId, "pixel.png", "image/png", PNG));
+    expect(bucket.keys()).toHaveLength(1);
 
     expect((await request(`/api/ideas/attachments/${attachment.id}`, { method: "DELETE" })).status).toBe(204);
+    expect(bucket.keys()).toEqual([]);
     expect((await request(`/api/attachments/${attachment.id}`)).status).toBe(404);
     expect(await (await request(`/api/ideas/notes/${noteId}/attachments`)).json()).toEqual([]);
     expect((await request(`/api/ideas/attachments/${attachment.id}`, { method: "DELETE" })).status).toBe(404);
+  });
+
+  it("keeps attachments through trash and restore, then removes them on purge", async () => {
+    const noteId = await createNote("ゴミ箱添付");
+    const attachment = await uploaded(await upload(noteId, "pixel.png", "image/png", PNG));
+    expect((await bulkAction(noteId, "trash")).status).toBe(200);
+    expect((await request(`/api/attachments/${attachment.id}`)).status).toBe(200);
+
+    expect((await bulkAction(noteId, "restore")).status).toBe(200);
+    expect((await request(`/api/attachments/${attachment.id}`)).status).toBe(200);
+
+    await bulkAction(noteId, "trash");
+    expect((await bulkAction(noteId, "purge")).status).toBe(204);
+    expect(bucket.keys()).toEqual([]);
+    expect((await request(`/api/attachments/${attachment.id}`)).status).toBe(404);
   });
 
   it("persists the per-attachment preview mode", async () => {

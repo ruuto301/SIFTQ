@@ -19,7 +19,6 @@ const IDEA_FILTER_LABELS: Record<IdeaFilter, string> = {
   notes: "メモ",
   pinned: "ピンあり",
   unpinned: "ピンなし",
-  archived: "アーカイブ",
   trash: "ゴミ箱",
 };
 
@@ -230,7 +229,7 @@ type SidebarProps = {
   readonly state: IdeaState;
 };
 
-const IDEA_NAV_FILTERS = ["notes", "pinned", "unpinned", "archived", "trash"] as const satisfies readonly IdeaFilter[];
+const IDEA_NAV_FILTERS = ["notes", "pinned", "unpinned", "trash"] as const satisfies readonly IdeaFilter[];
 
 function IdeaFilterLinks({ counts, state }: SidebarProps) {
   return (
@@ -414,42 +413,73 @@ function IdeaFilterChips({ counts, state }: SidebarProps) {
   );
 }
 
+function IdeaPinIcon() {
+  return (
+    <svg class="idea-card__icon" viewBox="0 0 24 24" role="img" aria-hidden="true">
+      <path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.8v6h2.4v-6H20v-2z" />
+    </svg>
+  );
+}
+
+function IdeaPaletteIcon() {
+  return (
+    <svg class="idea-card__icon" viewBox="0 0 24 24" role="img" aria-hidden="true">
+      <path d="M12 3a9 9 0 1 0 0 18h1.2a1.8 1.8 0 0 0 0-3.6h-.8a1.2 1.2 0 0 1 0-2.4H16a5 5 0 0 0 0-10h-4z" />
+      <circle cx="7.8" cy="11.2" r="1" />
+      <circle cx="10" cy="7.4" r="1" />
+      <circle cx="14.4" cy="7.4" r="1" />
+    </svg>
+  );
+}
+
 function IdeaCardActions({ note, inTrash }: { readonly note: IdeaNote; readonly inTrash: boolean }) {
   return (
-    <div class="idea-card__actions" data-idea-actions>
-      <button
-        class="idea-card__action idea-card__pin"
-        type="button"
-        data-idea-pin
-        aria-pressed={note.pinned ? "true" : "false"}
-        aria-label={note.pinned ? "ピンを外す" : "ピンする"}
-      >
-        <svg viewBox="0 0 24 24" role="img" aria-hidden="true">
-          <path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.8v6h2.4v-6H20v-2z" />
-        </svg>
-      </button>
-      <button class="idea-card__action" type="button" data-idea-palette aria-label="色を変更" aria-expanded="false">
-        🎨
-      </button>
-      {inTrash ? (
-        <button class="idea-card__action" type="button" data-idea-card-purge aria-label="完全に削除">
-          🗑
-        </button>
-      ) : (
-        <button class="idea-card__action" type="button" data-idea-card-trash aria-label="ゴミ箱へ">
-          🗑
+    <div class={inTrash ? "idea-card__actions idea-card__actions--trash" : "idea-card__actions"} data-idea-actions>
+      {inTrash ? null : (
+        <button
+          class="idea-card__action idea-card__pin"
+          type="button"
+          data-idea-pin
+          aria-pressed={note.pinned ? "true" : "false"}
+          aria-label={note.pinned ? "ピンを外す" : "ピンする"}
+        >
+          <IdeaPinIcon />
         </button>
       )}
-      <details class="idea-card__more" data-idea-card-more data-popover-close>
-        <summary class="idea-card__action" aria-label="その他">
-          ⋯
-        </summary>
-        <div class="idea-card__more-menu">
-          <button type="button" data-idea-detail-open>
-            詳細を開く
+      <div class="idea-card__bottom-actions">
+        {inTrash ? null : (
+          <button
+            class="idea-card__action"
+            type="button"
+            data-idea-palette
+            aria-label="色を変更"
+            aria-expanded="false"
+          >
+            <IdeaPaletteIcon />
           </button>
-        </div>
-      </details>
+        )}
+        <details class="idea-card__more" data-idea-card-more data-popover-close>
+          <summary class="idea-card__action" aria-label="その他">
+            ⋯
+          </summary>
+          <div class="idea-card__more-menu">
+            {inTrash ? (
+              <>
+                <button type="button" data-idea-card-restore>
+                  元に戻す
+                </button>
+                <button type="button" data-idea-card-purge>
+                  完全に削除
+                </button>
+              </>
+            ) : (
+              <button type="button" data-idea-card-trash>
+                削除
+              </button>
+            )}
+          </div>
+        </details>
+      </div>
     </div>
   );
 }
@@ -639,19 +669,7 @@ function ideaBodySegment(segment: DescriptionSegment, index: number): JSX.Elemen
 }
 
 function IdeaBody({ body }: { readonly body: string }) {
-  return (
-    <p
-      class="idea-card__body"
-      contenteditable={true}
-      role="textbox"
-      aria-multiline="true"
-      aria-label="メモの本文"
-      data-idea-inline-body
-      data-placeholder="本文"
-    >
-      {splitDescription(body).map(ideaBodySegment)}
-    </p>
-  );
+  return <p class="idea-card__body">{splitDescription(body).map(ideaBodySegment)}</p>;
 }
 
 function IdeaCard({
@@ -676,7 +694,6 @@ function IdeaCard({
       data-idea-body={note.body}
       data-idea-created={note.created_at}
       data-idea-updated={note.updated_at}
-      data-idea-archived={note.archived_at === null ? "false" : "true"}
       data-idea-deleted={note.deleted_at === null ? "false" : "true"}
       data-idea-preview-url={previewUrl ?? ""}
       data-idea-images={JSON.stringify(
@@ -692,17 +709,8 @@ function IdeaCard({
         <input class="idea-card__select" type="checkbox" data-idea-select aria-label="メモを選択" />
       </label>
       <IdeaCardActions note={note} inTrash={inTrash} />
-      <IdeaCardPalette note={note} />
-      <h2
-        class="idea-card__title"
-        contenteditable={true}
-        role="textbox"
-        aria-label="メモのタイトル"
-        data-idea-inline-title
-        data-placeholder="タイトル"
-      >
-        {note.title}
-      </h2>
+      {inTrash ? null : <IdeaCardPalette note={note} />}
+      <h2 class="idea-card__title">{note.title}</h2>
       <IdeaCardImage image={images[0]} />
       <IdeaBody body={note.body} />
       <IdeaCardPreview note={note} />
@@ -752,8 +760,8 @@ function IdeaDetailMoreMenu() {
         ⋯
       </summary>
       <div class="idea-detail__menu">
-        <button type="button" data-idea-detail-archive>
-          アーカイブ
+        <button type="button" data-idea-detail-restore hidden>
+          元に戻す
         </button>
         <button type="button" data-idea-detail-trash>
           ゴミ箱へ
@@ -824,7 +832,7 @@ function IdeaDetailDialog() {
             aria-pressed="false"
             aria-label="ピン"
           >
-            📌
+            <IdeaPinIcon />
           </button>
         </div>
         <div class="idea-detail__body" data-idea-detail-scroll>
@@ -842,7 +850,7 @@ function IdeaDetailDialog() {
         <div class="idea-detail__bar">
           <IdeaDetailMoreMenu />
           <button class="idea-detail__icon" type="button" data-idea-detail-palette aria-label="パレット">
-            🎨
+            <IdeaPaletteIcon />
           </button>
           <IdeaDetailSwatches />
           <button class="idea-detail__close" type="button" data-idea-detail-close>
@@ -868,6 +876,9 @@ function IdeaHeader() {
 function IdeaBulkBar({ inTrash }: { readonly inTrash: boolean }) {
   return (
     <div class="idea-bulk-bar" data-idea-bulk-bar hidden role="region" aria-label="選択したメモの一括操作">
+      <button class="button small" type="button" data-idea-bulk-clear>
+        <span aria-hidden="true">×</span> 選択解除
+      </button>
       <span class="idea-bulk-bar__count" data-idea-bulk-count>
         0 件選択
       </span>
@@ -881,27 +892,26 @@ function IdeaBulkBar({ inTrash }: { readonly inTrash: boolean }) {
           </button>
         </>
       ) : (
-        <button class="button small" type="button" data-idea-bulk-trash>
-          ゴミ箱へ
-        </button>
+        <>
+          <div class="idea-bulk-bar__colors" role="group" aria-label="一括で色を変更">
+            {IDEA_COLORS.map((color) => (
+              <button
+                key={color}
+                class={`idea-swatch idea-swatch--${color}`}
+                type="button"
+                data-idea-bulk-color={color}
+                aria-label={`一括で ${color} に変更`}
+              />
+            ))}
+          </div>
+          <button class="button small" type="button" data-idea-bulk-pin>
+            ピン
+          </button>
+          <button class="button small" type="button" data-idea-bulk-trash>
+            削除
+          </button>
+        </>
       )}
-      <div class="idea-bulk-bar__colors" role="group" aria-label="一括で色を変更">
-        {IDEA_COLORS.map((color) => (
-          <button
-            key={color}
-            class={`idea-swatch idea-swatch--${color}`}
-            type="button"
-            data-idea-bulk-color={color}
-            aria-label={`一括で ${color} に変更`}
-          />
-        ))}
-      </div>
-      <button class="button small" type="button" data-idea-bulk-pin>
-        ピン
-      </button>
-      <button class="button small" type="button" data-idea-bulk-clear>
-        選択解除
-      </button>
     </div>
   );
 }
@@ -993,6 +1003,11 @@ export function IdeasPage({
             <IdeaSearch state={state} />
           </div>
           <IdeaFilterChips counts={counts} state={state} />
+          {state.filter === "trash" ? (
+            <p class="idea-trash-notice" data-idea-trash-notice>
+              ゴミ箱のメモは30日後に自動削除されます。
+            </p>
+          ) : null}
           <IdeaComposer />
           <IdeaBulkBar inTrash={state.filter === "trash"} />
           <IdeaGrid notes={notes} images={images} attachments={attachments} inTrash={state.filter === "trash"} />

@@ -3,12 +3,9 @@ import {
   IDEA_DEFAULT_SORT,
   changeIdeaNoteColor,
   changeIdeaNotePinned,
-  isDeleted,
   isIdeaColor,
   isIdeaImage,
   ideaSortParts,
-  setNoteArchived,
-  setNoteDeleted,
 } from "../idea";
 import type {
   IdeaColor,
@@ -27,9 +24,12 @@ import type { Result } from "../task";
 import type { IdeaRepository, IdeaRepositoryError } from "./idea-repository";
 import { changes, runMutation } from "./d1-changes";
 
-const IDEA_COLUMNS =
-  "id, owner_id, title, body, color, pinned, created_at, updated_at, archived_at, deleted_at, preview_title, preview_description, preview_image, preview_domain, preview_fetched_at";
-const IDEA_SELECT = `SELECT ${IDEA_COLUMNS} FROM ideas`;
+const NOTE_COLUMNS =
+  "id, owner_id, title, body, color, pinned, created_at, updated_at, preview_title, preview_description, preview_image, preview_domain, preview_fetched_at";
+const NOTE_WRITE_COLUMNS =
+  "id, owner_id, title, body, color, pinned, created_at, updated_at, preview_title, preview_description, preview_image, preview_domain, preview_fetched_at";
+const IDEAS_SELECT = `SELECT ${NOTE_COLUMNS}, NULL AS deleted_at FROM ideas`;
+const TRASH_SELECT = `SELECT ${NOTE_COLUMNS}, deleted_at FROM ideas_trash`;
 const IDEA_IMAGE_COLUMNS = "id, note_id, owner_id, image_id, position, created_at";
 const IDEA_IMAGE_SELECT = `SELECT ${IDEA_IMAGE_COLUMNS} FROM idea_images`;
 const IDEA_ATTACHMENT_COLUMNS =
@@ -38,9 +38,9 @@ const IDEA_ATTACHMENT_SELECT = `SELECT ${IDEA_ATTACHMENT_COLUMNS} FROM idea_atta
 /** 一覧系クエリの共通上限。 */
 const IDEA_ROW_LIMIT = 50;
 const IDEA_BULK_LIMIT = 50;
+const IDEA_TRASH_PURGE_LIMIT = 200;
 
 const NULLABLE_NOTE_COLUMNS = [
-  "archived_at",
   "deleted_at",
   "preview_title",
   "preview_description",
@@ -49,7 +49,7 @@ const NULLABLE_NOTE_COLUMNS = [
   "preview_fetched_at",
 ] as const;
 
-type NullableNoteColumns = { archived_at: string | null; deleted_at: string | null } & IdeaPreviewFields;
+type NullableNoteColumns = { deleted_at: string | null } & IdeaPreviewFields;
 
 function isNullableText(value: unknown): value is string | null {
   return value === null || typeof value === "string";
@@ -76,7 +76,6 @@ export function toIdeaNote(value: unknown): IdeaNote | undefined {
   }
   if (!hasNullableNoteColumns(value)) return undefined;
   const {
-    archived_at,
     deleted_at,
     preview_title,
     preview_description,
@@ -93,7 +92,6 @@ export function toIdeaNote(value: unknown): IdeaNote | undefined {
     pinned: pinned === 1,
     created_at,
     updated_at,
-    archived_at,
     deleted_at,
     preview_title,
     preview_description,
@@ -103,7 +101,6 @@ export function toIdeaNote(value: unknown): IdeaNote | undefined {
   };
 }
 
-
 export function toIdeaImage(value: unknown): IdeaImage | undefined {
   return isIdeaImage(value) ? value : undefined;
 }
@@ -111,8 +108,6 @@ export function toIdeaImage(value: unknown): IdeaImage | undefined {
 export function toIdeaAttachment(value: unknown): IdeaAttachment | undefined {
   return isIdeaAttachment(value) ? value : undefined;
 }
-
-
 
 function readCount(row: Record<string, unknown> | null, key: string): number {
   const value = row?.[key];
@@ -124,11 +119,9 @@ function toIdeaNoteCounts(row: Record<string, unknown> | null): IdeaNoteCounts {
     notes: readCount(row, "notes"),
     pinned: readCount(row, "pinned"),
     unpinned: readCount(row, "unpinned"),
-    archived: readCount(row, "archived"),
     trash: readCount(row, "trash"),
   };
 }
-
 
 /** Deletes/mutates one row and reports NOT_FOUND when nothing changed. */
 function runMutationNotFound(
@@ -143,17 +136,21 @@ export function createD1IdeaRepository(db: D1Database): IdeaRepository {
   return {
     list: (owner_id, query) => listNotes(db, owner_id, query),
     counts: (owner_id) => countNotes(db, owner_id),
-    find: (id, owner_id) => findNote(db, id, owner_id),
+    find: (id, owner_id) => findNoteBySelect(db, IDEAS_SELECT, true, id, owner_id),
+    findTrash: (id, owner_id) => findNoteBySelect(db, TRASH_SELECT, false, id, owner_id),
     insert: (note) => insertNote(db, note),
     update: (note) => updateNote(db, note),
-    remove: (id, owner_id) => removeNotes(db, [id], owner_id, false).then((result) => (result.ok ? ok(null) : result)),
+    remove: (id, owner_id) =>
+      bulkTrash(db, [id], owner_id, true).then((result) => (result.ok ? ok(null) : result)),
     bulkUpdateColor: (ids, owner_id, color) => bulkUpdateColor(db, ids, owner_id, color),
     bulkPin: (ids, owner_id, pinned) => bulkPin(db, ids, owner_id, pinned),
-    bulkRemove: (ids, owner_id) => removeNotes(db, ids, owner_id, false),
-    bulkArchive: (ids, owner_id, archived) => bulkArchive(db, ids, owner_id, archived),
+    bulkRemove: (ids, owner_id) =>
+      bulkTrash(db, ids, owner_id, true).then((result) => (result.ok ? ok(null) : result)),
     bulkTrash: (ids, owner_id, deleted) => bulkTrash(db, ids, owner_id, deleted),
-    purge: (ids, owner_id) => removeNotes(db, ids, owner_id, true),
+    purge: (ids, owner_id) => purgeNotes(db, ids, owner_id),
+    listExpiredTrash: (owner_id, cutoff) => listExpiredTrash(db, owner_id, cutoff),
     listImages: (note_id, owner_id) => listImages(db, note_id, owner_id),
+    referencesImage: (image_id, owner_id) => referencesImage(db, image_id, owner_id),
     insertImage: (link) => insertImage(db, link),
     removeImage: (id, owner_id) => runMutationNotFound(db, "DELETE FROM idea_images WHERE id = ? AND owner_id = ?", [id, owner_id]),
     countImages: (note_id, owner_id) => countOwnedRows(db, "idea_images", "", note_id, owner_id),
@@ -183,10 +180,8 @@ function escapeLike(text: string): string {
   return text.replace(/[\\%_]/g, "\\$&");
 }
 
-function viewClauses(filter: IdeaNoteQuery["filter"]): string[] {
-  if (filter === "trash") return ["deleted_at IS NOT NULL"];
-  if (filter === "archived") return ["deleted_at IS NULL", "archived_at IS NOT NULL"];
-  const clauses = ["deleted_at IS NULL", "archived_at IS NULL"];
+function activeViewClauses(filter: IdeaNoteQuery["filter"]): string[] {
+  const clauses = ["archived_at IS NULL"];
   if (filter === "pinned") clauses.push("pinned = 1");
   if (filter === "unpinned") clauses.push("pinned = 0");
   return clauses;
@@ -206,8 +201,10 @@ function pushDateClauses(query: IdeaNoteQuery, clauses: string[], bindings: unkn
 }
 
 function filterClauses(owner_id: string, query: IdeaNoteQuery): SqlQuery {
-  const clauses = ["owner_id = ?", ...viewClauses(query.filter ?? "notes")];
+  const filter = query.filter ?? "notes";
+  const clauses = ["owner_id = ?"];
   const bindings: unknown[] = [owner_id];
+  if (filter !== "trash") clauses.push(...activeViewClauses(filter));
   if (query.color !== undefined) {
     clauses.push("color = ?");
     bindings.push(query.color);
@@ -228,72 +225,75 @@ function sortOrder(sort: IdeaSort | undefined): string {
   return `${column} ${parts.direction === "asc" ? "ASC" : "DESC"}`;
 }
 
+function notesFromRows(rows: readonly unknown[]): IdeaNote[] {
+  return rows.map(toIdeaNote).filter((note): note is IdeaNote => note !== undefined);
+}
+
 async function listNotes(
   db: D1Database,
   owner_id: string,
   query: IdeaNoteQuery | undefined,
 ): Promise<Result<IdeaNote[], IdeaRepositoryError>> {
   const filter = filterClauses(owner_id, query ?? {});
+  const select = (query?.filter ?? "notes") === "trash" ? TRASH_SELECT : IDEAS_SELECT;
   const result = await db
-    .prepare(`${IDEA_SELECT} ${filter.sql} ORDER BY pinned DESC, ${sortOrder(query?.sort)}, id ASC LIMIT 200`)
+    .prepare(`${select} ${filter.sql} ORDER BY pinned DESC, ${sortOrder(query?.sort)}, id ASC LIMIT 200`)
     .bind(...filter.bindings)
     .all<Record<string, unknown>>();
-  return ok(result.results.map(toIdeaNote).filter((note): note is IdeaNote => note !== undefined));
+  return ok(notesFromRows(result.results));
 }
 
 async function countNotes(db: D1Database, owner_id: string): Promise<Result<IdeaNoteCounts, IdeaRepositoryError>> {
   const row = await db
     .prepare(
       `SELECT
-        COALESCE(SUM(CASE WHEN deleted_at IS NULL AND archived_at IS NULL THEN 1 ELSE 0 END), 0) AS notes,
-        COALESCE(SUM(CASE WHEN deleted_at IS NULL AND archived_at IS NULL AND pinned = 1 THEN 1 ELSE 0 END), 0) AS pinned,
-        COALESCE(SUM(CASE WHEN deleted_at IS NULL AND archived_at IS NULL AND pinned = 0 THEN 1 ELSE 0 END), 0) AS unpinned,
-        COALESCE(SUM(CASE WHEN deleted_at IS NULL AND archived_at IS NOT NULL THEN 1 ELSE 0 END), 0) AS archived,
-        COALESCE(SUM(CASE WHEN deleted_at IS NOT NULL THEN 1 ELSE 0 END), 0) AS trash
+        COALESCE(SUM(CASE WHEN archived_at IS NULL THEN 1 ELSE 0 END), 0) AS notes,
+        COALESCE(SUM(CASE WHEN archived_at IS NULL AND pinned = 1 THEN 1 ELSE 0 END), 0) AS pinned,
+        COALESCE(SUM(CASE WHEN archived_at IS NULL AND pinned = 0 THEN 1 ELSE 0 END), 0) AS unpinned
       FROM ideas WHERE owner_id = ?`,
     )
     .bind(owner_id)
     .first<Record<string, unknown>>();
-  return ok(toIdeaNoteCounts(row));
+  const trashRow = await db
+    .prepare("SELECT COUNT(*) AS trash FROM ideas_trash WHERE owner_id = ?")
+    .bind(owner_id)
+    .first<Record<string, unknown>>();
+  return ok(toIdeaNoteCounts({ ...row, ...trashRow }));
 }
 
-async function findNote(
+async function findNoteBySelect(
   db: D1Database,
+  select: string,
+  activeOnly: boolean,
   id: string,
   owner_id: string,
 ): Promise<Result<IdeaNote | undefined, IdeaRepositoryError>> {
+  const archived = activeOnly ? " AND archived_at IS NULL" : "";
   const row = await db
-    .prepare(`${IDEA_SELECT} WHERE id = ? AND owner_id = ?`)
+    .prepare(`${select} WHERE id = ? AND owner_id = ?${archived}`)
     .bind(id, owner_id)
     .first<Record<string, unknown>>();
   return ok(row === null ? undefined : toIdeaNote(row));
 }
 
-function noteContentValues(note: IdeaNote): readonly unknown[] {
-  return [note.title, note.body, note.color, note.pinned ? 1 : 0];
-}
-
-/** The writable columns in `IDEA_COLUMNS` order, excluding the fixed `created_at`. */
-function mutableNoteValues(note: IdeaNote): readonly unknown[] {
-  return [...noteContentValues(note), note.updated_at, ...noteStateValues(note)];
-}
-
-function noteStateValues(note: IdeaNote): readonly unknown[] {
-  return [
-    note.archived_at,
-    note.deleted_at,
-    note.preview_title,
-    note.preview_description,
-    note.preview_image,
-    note.preview_domain,
-    note.preview_fetched_at,
-  ];
-}
-
 async function insertNote(db: D1Database, note: IdeaNote): Promise<Result<IdeaNote, IdeaRepositoryError>> {
   await db
-    .prepare(`INSERT INTO ideas (${IDEA_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .bind(note.id, note.owner_id, ...noteContentValues(note), note.created_at, note.updated_at, ...noteStateValues(note))
+    .prepare(`INSERT INTO ideas (${NOTE_WRITE_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .bind(
+      note.id,
+      note.owner_id,
+      note.title,
+      note.body,
+      note.color,
+      note.pinned ? 1 : 0,
+      note.created_at,
+      note.updated_at,
+      note.preview_title,
+      note.preview_description,
+      note.preview_image,
+      note.preview_domain,
+      note.preview_fetched_at,
+    )
     .run();
   return ok(note);
 }
@@ -301,26 +301,38 @@ async function insertNote(db: D1Database, note: IdeaNote): Promise<Result<IdeaNo
 async function updateNote(db: D1Database, note: IdeaNote): Promise<Result<IdeaNote, IdeaRepositoryError>> {
   const result = await db
     .prepare(
-      "UPDATE ideas SET title = ?, body = ?, color = ?, pinned = ?, updated_at = ?, archived_at = ?, deleted_at = ?, preview_title = ?, preview_description = ?, preview_image = ?, preview_domain = ?, preview_fetched_at = ? WHERE id = ? AND owner_id = ?",
+      "UPDATE ideas SET title = ?, body = ?, color = ?, pinned = ?, updated_at = ?, preview_title = ?, preview_description = ?, preview_image = ?, preview_domain = ?, preview_fetched_at = ? WHERE id = ? AND owner_id = ? AND archived_at IS NULL",
     )
-    .bind(...mutableNoteValues(note), note.id, note.owner_id)
+    .bind(note.title, note.body, note.color, note.pinned ? 1 : 0, note.updated_at, note.preview_title, note.preview_description, note.preview_image, note.preview_domain, note.preview_fetched_at, note.id, note.owner_id)
     .run();
   return changes(result) === 0 ? err({ code: "NOT_FOUND" }) : ok(note);
 }
 
-/** Loads the requested notes for one owner, or NOT_FOUND when any id is unknown. */
-async function findNotes(
+function orderedBy<T extends { id: string }>(items: readonly T[], ids: readonly string[]): T[] {
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const ordered: T[] = [];
+  for (const id of ids) {
+    const item = byId.get(id);
+    if (item !== undefined) ordered.push(item);
+  }
+  return ordered;
+}
+
+async function findNotesByIds(
   db: D1Database,
+  select: string,
+  activeOnly: boolean,
   ids: readonly string[],
   owner_id: string,
 ): Promise<Result<IdeaNote[], IdeaRepositoryError>> {
   const placeholders = ids.map(() => "?").join(", ");
+  const archived = activeOnly ? " AND archived_at IS NULL" : "";
   const result = await db
-    .prepare(`${IDEA_SELECT} WHERE owner_id = ? AND id IN (${placeholders}) LIMIT ${IDEA_BULK_LIMIT}`)
+    .prepare(`${select} WHERE owner_id = ?${archived} AND id IN (${placeholders}) LIMIT ${IDEA_BULK_LIMIT}`)
     .bind(owner_id, ...ids)
     .all<Record<string, unknown>>();
-  const found = result.results.map(toIdeaNote).filter((note): note is IdeaNote => note !== undefined);
-  return found.length === ids.length ? ok(found) : err({ code: "NOT_FOUND" });
+  const found = notesFromRows(result.results);
+  return found.length === ids.length ? ok(orderedBy(found, ids)) : err({ code: "NOT_FOUND" });
 }
 
 type BulkValue = string | number | null;
@@ -334,7 +346,7 @@ async function runBulkChange(
   value: (updated_at: string) => BulkValue,
   change: BulkChange,
 ): Promise<Result<IdeaNote[], IdeaRepositoryError>> {
-  const current = await findNotes(db, ids, owner_id);
+  const current = await findNotesByIds(db, IDEAS_SELECT, true, ids, owner_id);
   if (!current.ok) return current;
   const updated_at = new Date().toISOString();
   const bound = value(updated_at);
@@ -353,7 +365,7 @@ async function bulkUpdateColor(
     db,
     ids,
     owner_id,
-    "UPDATE ideas SET color = ?, updated_at = ? WHERE id = ? AND owner_id = ?",
+    "UPDATE ideas SET color = ?, updated_at = ? WHERE id = ? AND owner_id = ? AND archived_at IS NULL",
     () => color,
     (notes, updated_at) => notes.map((note) => changeIdeaNoteColor(note, color, updated_at)),
   );
@@ -369,60 +381,89 @@ async function bulkPin(
     db,
     ids,
     owner_id,
-    "UPDATE ideas SET pinned = ?, updated_at = ? WHERE id = ? AND owner_id = ?",
+    "UPDATE ideas SET pinned = ?, updated_at = ? WHERE id = ? AND owner_id = ? AND archived_at IS NULL",
     () => (pinned ? 1 : 0),
     (notes, updated_at) => notes.map((note) => changeIdeaNotePinned(note, pinned, updated_at)),
   );
 }
 
-async function bulkArchive(
-  db: D1Database,
-  ids: readonly string[],
-  owner_id: string,
-  archived: boolean,
-): Promise<Result<IdeaNote[], IdeaRepositoryError>> {
-  return runBulkChange(
-    db,
-    ids,
-    owner_id,
-    "UPDATE ideas SET archived_at = ?, updated_at = ? WHERE id = ? AND owner_id = ?",
-    (updated_at) => (archived ? updated_at : null),
-    (notes, updated_at) => notes.map((note) => setNoteArchived(note, archived, updated_at)),
-  );
-}
+const TRASH_INSERT_SQL = `INSERT INTO ideas_trash (${NOTE_WRITE_COLUMNS}, deleted_at)
+SELECT ${NOTE_COLUMNS}, ? FROM ideas WHERE id = ? AND owner_id = ? AND archived_at IS NULL`;
+const TRASH_DELETE_SQL = "DELETE FROM ideas WHERE id = ? AND owner_id = ?";
+const RESTORE_INSERT_SQL = `INSERT INTO ideas (${NOTE_WRITE_COLUMNS})
+SELECT ${NOTE_COLUMNS} FROM ideas_trash WHERE id = ? AND owner_id = ?`;
+const RESTORE_DELETE_SQL = "DELETE FROM ideas_trash WHERE id = ? AND owner_id = ?";
 
 async function bulkTrash(
   db: D1Database,
   ids: readonly string[],
   owner_id: string,
-  deleted: boolean,
+  toTrash: boolean,
 ): Promise<Result<IdeaNote[], IdeaRepositoryError>> {
-  return runBulkChange(
-    db,
-    ids,
-    owner_id,
-    "UPDATE ideas SET deleted_at = ?, updated_at = ? WHERE id = ? AND owner_id = ?",
-    (updated_at) => (deleted ? updated_at : null),
-    (notes, updated_at) => notes.map((note) => setNoteDeleted(note, deleted, updated_at)),
-  );
+  const current = toTrash
+    ? await findNotesByIds(db, IDEAS_SELECT, true, ids, owner_id)
+    : await findNotesByIds(db, TRASH_SELECT, false, ids, owner_id);
+  if (!current.ok) return current;
+  const deleted_at = new Date().toISOString();
+  const statements = toTrash
+    ? ids.flatMap((id) => [
+        db.prepare(TRASH_INSERT_SQL).bind(deleted_at, id, owner_id),
+        db.prepare(TRASH_DELETE_SQL).bind(id, owner_id),
+      ])
+    : ids.flatMap((id) => [
+        db.prepare(RESTORE_INSERT_SQL).bind(id, owner_id),
+        db.prepare(RESTORE_DELETE_SQL).bind(id, owner_id),
+      ]);
+  const results = await db.batch(statements);
+  for (let index = 0; index < ids.length; index += 1) {
+    if (changes(results[index * 2] ?? {}) === 0 || changes(results[index * 2 + 1] ?? {}) === 0) return err({ code: "NOT_FOUND" });
+  }
+  return ok(current.value.map((note) => ({ ...note, deleted_at: toTrash ? deleted_at : null })));
 }
 
-/** Permanent removal; `requireTrashed` keeps purge scoped to the trash view. */
-async function removeNotes(
+async function hasActiveNote(db: D1Database, ids: readonly string[], owner_id: string): Promise<boolean> {
+  if (ids.length === 0) return false;
+  const placeholders = ids.map(() => "?").join(", ");
+  const row = await db
+    .prepare(`SELECT COUNT(*) AS total FROM ideas WHERE owner_id = ? AND archived_at IS NULL AND id IN (${placeholders})`)
+    .bind(owner_id, ...ids)
+    .first<{ total: number }>();
+  return (row?.total ?? 0) > 0;
+}
+
+async function purgeNotes(
   db: D1Database,
   ids: readonly string[],
   owner_id: string,
-  requireTrashed: boolean,
 ): Promise<Result<null, IdeaRepositoryError>> {
-  const current = await findNotes(db, ids, owner_id);
-  if (!current.ok) return current;
-  if (requireTrashed && current.value.some((note) => !isDeleted(note))) return err({ code: "INVALID_STATE" });
-  await db.batch(ids.map((id) => db.prepare("DELETE FROM idea_images WHERE note_id = ? AND owner_id = ?").bind(id, owner_id)));
-  await db.batch(
-    ids.map((id) => db.prepare("DELETE FROM idea_attachments WHERE note_id = ? AND owner_id = ?").bind(id, owner_id)),
-  );
-  const removed = await db.batch(ids.map((id) => db.prepare("DELETE FROM ideas WHERE id = ? AND owner_id = ?").bind(id, owner_id)));
-  return removed.some((result) => changes(result) === 0) ? err({ code: "NOT_FOUND" }) : ok(null);
+  const current = await findNotesByIds(db, TRASH_SELECT, false, ids, owner_id);
+  if (!current.ok) {
+    return (await hasActiveNote(db, ids, owner_id)) ? err({ code: "INVALID_STATE" }) : err({ code: "NOT_FOUND" });
+  }
+  const statements = ids.flatMap((id) => [
+    db.prepare("DELETE FROM idea_images WHERE note_id = ? AND owner_id = ?").bind(id, owner_id),
+    db.prepare("DELETE FROM idea_attachments WHERE note_id = ? AND owner_id = ?").bind(id, owner_id),
+    db.prepare("DELETE FROM ideas_trash WHERE id = ? AND owner_id = ?").bind(id, owner_id),
+  ]);
+  const results = await db.batch(statements);
+  for (let index = 0; index < ids.length; index += 1) {
+    if (changes(results[index * 3 + 2] ?? {}) === 0) return err({ code: "NOT_FOUND" });
+  }
+  return ok(null);
+}
+
+async function listExpiredTrash(
+  db: D1Database,
+  owner_id: string,
+  cutoff: string,
+): Promise<Result<IdeaNote[], IdeaRepositoryError>> {
+  const result = await db
+    .prepare(
+      `${TRASH_SELECT} WHERE owner_id = ? AND deleted_at <= ? ORDER BY deleted_at ASC, id ASC LIMIT ${IDEA_TRASH_PURGE_LIMIT}`,
+    )
+    .bind(owner_id, cutoff)
+    .all<Record<string, unknown>>();
+  return ok(notesFromRows(result.results));
 }
 
 /** 呼び出し元の SQL に LIMIT 句は無く、ここで上限を付ける。 */
@@ -467,6 +508,26 @@ async function listImages(
   return ok(rows.map(toIdeaImage).filter((link): link is IdeaImage => link !== undefined));
 }
 
+async function referencesImage(
+  db: D1Database,
+  image_id: string,
+  owner_id: string,
+): Promise<Result<boolean, IdeaRepositoryError>> {
+  const token = `/api/images/${image_id}`;
+  const pattern = `%${escapeLike(token)}%`;
+  const row = await db
+    .prepare(
+      `SELECT (
+        EXISTS(SELECT 1 FROM ideas WHERE owner_id = ? AND archived_at IS NULL AND (title LIKE ? ESCAPE '\\' OR body LIKE ? ESCAPE '\\'))
+        OR EXISTS(SELECT 1 FROM ideas_trash WHERE owner_id = ? AND (title LIKE ? ESCAPE '\\' OR body LIKE ? ESCAPE '\\'))
+        OR EXISTS(SELECT 1 FROM idea_images WHERE owner_id = ? AND image_id = ?)
+      ) AS referenced`,
+    )
+    .bind(owner_id, pattern, pattern, owner_id, pattern, pattern, owner_id, image_id)
+    .first<{ referenced: number }>();
+  return ok(row?.referenced === 1);
+}
+
 async function insertImage(db: D1Database, link: IdeaImage): Promise<Result<IdeaImage, IdeaRepositoryError>> {
   await db
     .prepare(`INSERT INTO idea_images (${IDEA_IMAGE_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?)`)
@@ -474,7 +535,6 @@ async function insertImage(db: D1Database, link: IdeaImage): Promise<Result<Idea
     .run();
   return ok(link);
 }
-
 
 async function listAttachments(
   db: D1Database,
@@ -515,7 +575,6 @@ async function insertAttachment(
   return ok(attachment);
 }
 
-
 async function findAttachment(
   db: D1Database,
   id: string,
@@ -527,12 +586,3 @@ async function findAttachment(
     .first<Record<string, unknown>>();
   return ok(row === null ? undefined : toIdeaAttachment(row));
 }
-
-
-
-
-
-
-
-
-

@@ -50,8 +50,11 @@ describe("Ideas browser script", () => {
     expect(IDEA_SCRIPT).toContain("function ideaSetCardColor(card, color)");
     expect(IDEA_SCRIPT).toContain("function ideaCardRequestPreview(card, force)");
     expect(IDEA_SCRIPT).toContain("data-idea-card-trash");
+    expect(IDEA_SCRIPT).toContain("data-idea-card-restore");
     expect(IDEA_SCRIPT).toContain("data-idea-card-purge");
     expect(IDEA_SCRIPT).toContain("data-idea-palette");
+    expect(IDEA_SCRIPT).not.toContain("🎨");
+    expect(IDEA_SCRIPT).not.toContain("🗑");
   });
 });
 
@@ -65,12 +68,21 @@ describe("Ideas Keep UX browser script", () => {
     expect(IDEA_SCRIPT).not.toContain('window.location.assign("/ideas")');
   });
 
-  it("edits card title and body inline with a 400ms debounce", () => {
-    expect(IDEA_SCRIPT).toContain("function ideaSaveInlineTitle(card)");
-    expect(IDEA_SCRIPT).toContain("function ideaSaveInlineBody(card)");
-    expect(IDEA_SCRIPT).toContain("}, 400)");
-    expect(IDEA_SCRIPT).toContain("[data-idea-inline-title]");
-    expect(IDEA_SCRIPT).toContain("[data-idea-inline-body]");
+  it("opens the detail dialog from a card click instead of inline editing", () => {
+    expect(IDEA_SCRIPT).not.toContain("ideaSaveInlineTitle");
+    expect(IDEA_SCRIPT).not.toContain("ideaSaveInlineBody");
+    expect(IDEA_SCRIPT).not.toContain("data-idea-inline-title");
+    expect(IDEA_SCRIPT).not.toContain("data-idea-inline-body");
+    expect(IDEA_SCRIPT).toContain("ideaDetailOpen(card)");
+    expect(IDEA_SCRIPT).toContain("data-idea-open");
+  });
+
+  it("restores trashed notes from the card menu, detail dialog and bulk bar", () => {
+    expect(IDEA_SCRIPT).toContain("function ideaRestoreCards(cards)");
+    expect(IDEA_SCRIPT).toContain("data-idea-card-restore");
+    expect(IDEA_SCRIPT).toContain('ideaDetailField(root, "restore")');
+    expect(IDEA_SCRIPT).toContain("data-idea-detail-mode");
+    expect(IDEA_SCRIPT).toContain("data-idea-bulk-restore");
   });
 
   it("trashes immediately with a 5 second undo snackbar", () => {
@@ -142,6 +154,6 @@ describe("Ideas image paste script", () => {
     expect(IDEA_SCRIPT).toContain("function ideaBodySegments(body)");
     expect(IDEA_SCRIPT).toContain("function ideaCardBodyNode(body)");
     expect(IDEA_SCRIPT).toContain('image.className = "idea-card__image"');
-    expect(IDEA_SCRIPT).toContain("parentNode.replaceChild(ideaCardBodyNode(note.body)");
+    expect(IDEA_SCRIPT).toContain('card.querySelector(".idea-card__body")');
   });
 });

@@ -4,9 +4,7 @@ import type { Page } from "@playwright/test";
 
 async function openDetail(page: Page, title: string) {
   const card = page.locator(".idea-card").filter({ hasText: title });
-  await card.hover();
-  await card.locator("[data-idea-card-more] summary").click();
-  await card.locator("[data-idea-detail-open]").click();
+  await card.locator(".idea-card__title").click();
   await expect(page.locator("[data-idea-detail-dialog]")).toBeVisible();
 }
 
@@ -40,9 +38,9 @@ test("creates, pins, searches, and deletes an Ideas note without reloading the p
   await openDetail(page, title);
   await page.locator(".idea-detail__more summary").click();
   await page.locator("[data-idea-detail-delete]").click();
-  await expect(page.locator(".matrix-modal")).toContainText("このメモを削除しますか？");
-  await page.locator(".matrix-modal-button--danger").click();
+  await expect(page.locator("[data-idea-detail-dialog]")).toBeHidden();
   await expect(page.locator(".idea-card").filter({ hasText: title })).toHaveCount(0);
+  await expect(page.locator("[data-idea-snackbar]")).toBeVisible();
 });
 
 test("uses the real note colors in the palette and shows the hover action bar (BDD-TM-054)", async ({ page }) => {
@@ -99,8 +97,8 @@ test("uses the real note colors in the palette and shows the hover action bar (B
   await expect(card).toHaveCount(1);
   await expect(card.locator("[data-idea-pin]")).toHaveCount(1);
   await expect(card.locator("[data-idea-palette]")).toHaveCount(1);
-  await expect(card.locator("[data-idea-card-trash]")).toHaveCount(1);
   await expect(card.locator("[data-idea-card-more]")).toHaveCount(1);
+  await expect(card.locator("[data-idea-card-more] [data-idea-card-trash]")).toHaveCount(1);
   await expect(card.locator(".idea-card__actions")).toBeHidden();
 
   await card.hover();
@@ -132,7 +130,6 @@ test("keeps the detail bar minimal and previews a saved link on the card (BDD-TM
         pinned: false,
         created_at: now,
         updated_at: now,
-        archived_at: null,
         deleted_at: null,
         preview_title: "Example post",
         preview_description: "説明",
@@ -156,7 +153,8 @@ test("keeps the detail bar minimal and previews a saved link on the card (BDD-TM
   const bar = page.locator(".idea-detail__bar");
   await expect(bar.locator("[data-idea-detail-close]")).toBeVisible();
   await expect(bar.locator("[data-idea-detail-palette]")).toBeVisible();
-  await expect(bar.locator("[data-idea-detail-archive]")).toBeHidden();
+  await expect(bar.locator("[data-idea-detail-archive]")).toHaveCount(0);
   await bar.locator("summary").click();
-  await expect(bar.locator("[data-idea-detail-archive]")).toBeVisible();
+  await expect(bar.locator("[data-idea-detail-trash]")).toBeVisible();
+  await expect(bar.locator("[data-idea-detail-delete]")).toBeVisible();
 });

@@ -11,7 +11,6 @@ import {
   createIdeaImage,
   createIdeaNote,
   filterIdeaNotes,
-  isArchived,
   isDeleted,
   isIdeaBodyValid,
   isIdeaColor,
@@ -26,7 +25,6 @@ import {
   noteMatchesFilter,
   parseIdeaNotePatch,
   parseIdeaSort,
-  setNoteArchived,
   setNoteDeleted,
   sortIdeaNotes,
   sortIdeaNotesByQuery,
@@ -42,7 +40,6 @@ function noteFixture(overrides: Partial<IdeaNote> = {}): IdeaNote {
     pinned: false,
     created_at: "2026-01-01T00:00:00.000Z",
     updated_at: "2026-01-01T00:00:00.000Z",
-    archived_at: null,
     deleted_at: null,
     preview_title: null,
     preview_description: null,
@@ -163,25 +160,15 @@ describe("filterIdeaNotes", () => {
 });
 
 describe("Ideas note views", () => {
-  it("keeps archived and trashed notes out of the default view", () => {
+  it("keeps trashed notes out of the default view and shows them in trash", () => {
     const notes = [
       noteFixture({ id: "active" }),
-      noteFixture({ id: "archived", archived_at: "2026-02-01T00:00:00.000Z" }),
       noteFixture({ id: "trashed", deleted_at: "2026-02-01T00:00:00.000Z" }),
     ];
 
     expect(filterIdeaNotes(notes, { filter: "notes" }).map((note) => note.id)).toEqual(["active"]);
     expect(filterIdeaNotes(notes, {}).map((note) => note.id)).toEqual(["active"]);
-    expect(filterIdeaNotes(notes, { filter: "archived" }).map((note) => note.id)).toEqual(["archived"]);
     expect(filterIdeaNotes(notes, { filter: "trash" }).map((note) => note.id)).toEqual(["trashed"]);
-  });
-
-  it("counts a trashed note as trash even when it was archived first", () => {
-    const both = noteFixture({ id: "both", archived_at: "2026-02-01T00:00:00.000Z", deleted_at: "2026-02-02T00:00:00.000Z" });
-
-    expect(noteMatchesFilter(both, "trash")).toBe(true);
-    expect(noteMatchesFilter(both, "archived")).toBe(false);
-    expect(noteMatchesFilter(both, "notes")).toBe(false);
   });
 
   it("splits the active view by pin state", () => {
@@ -191,16 +178,10 @@ describe("Ideas note views", () => {
     expect(noteMatchesFilter(pinned, "pinned")).toBe(true);
     expect(noteMatchesFilter(pinned, "unpinned")).toBe(false);
     expect(noteMatchesFilter(plain, "unpinned")).toBe(true);
-    expect(isArchived(pinned)).toBe(false);
     expect(isDeleted(pinned)).toBe(false);
   });
 
-  it("sets and clears the archive and trash timestamps", () => {
-    const archived = setNoteArchived(noteFixture(), true, "2026-03-01T00:00:00.000Z");
-    expect(archived.archived_at).toBe("2026-03-01T00:00:00.000Z");
-    expect(archived.updated_at).toBe("2026-03-01T00:00:00.000Z");
-    expect(setNoteArchived(archived, false, "2026-03-02T00:00:00.000Z").archived_at).toBeNull();
-
+  it("sets and clears the trash timestamp", () => {
     const trashed = setNoteDeleted(noteFixture(), true, "2026-03-03T00:00:00.000Z");
     expect(trashed.deleted_at).toBe("2026-03-03T00:00:00.000Z");
     expect(setNoteDeleted(trashed, false, "2026-03-04T00:00:00.000Z").deleted_at).toBeNull();

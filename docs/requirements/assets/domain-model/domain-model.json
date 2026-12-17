@@ -109,7 +109,7 @@
       }
     },
     "ideas": {
-      "description": "アイデアメモ。色・ピン・アーカイブ・ゴミ箱で整理し、画像とリンクプレビューを添える。",
+      "description": "アイデアメモ。色・ピン・ゴミ箱で整理し、ゴミ箱は30日後に自動で物理削除される。",
       "attributes": {
         "id": {
           "domain": "string",
@@ -140,11 +140,11 @@
         },
         "archived_at": {
           "domain": "datetime",
-          "note": "アーカイブ日時。NULL は未アーカイブ"
+          "note": "未使用（旧アーカイブ用）"
         },
         "deleted_at": {
           "domain": "datetime",
-          "note": "ゴミ箱の日時。NULL は未削除"
+          "note": "未使用（ゴミ箱は ideas_trash.deleted_at を使う）"
         },
         "preview_title": {
           "domain": "string",
@@ -267,7 +267,6 @@
         "delete",
         "pin",
         "color",
-        "archive",
         "trash",
         "restore",
         "purge",
@@ -1174,7 +1173,7 @@
     },
     {
       "from": "P14",
-      "on": "まとめて色 / ピン / アーカイブ / ゴミ箱",
+      "on": "まとめて色 / ピン / ゴミ箱",
       "to": "P14",
       "call": "ideas_notes_bulk"
     }
@@ -1338,13 +1337,6 @@
           "entity": "ideas",
           "changes": {
             "pinned": true
-          }
-        },
-        {
-          "name": "アーカイブする",
-          "entity": "ideas",
-          "changes": {
-            "archived_at": "アーカイブ日時"
           }
         },
         {

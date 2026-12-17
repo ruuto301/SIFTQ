@@ -23,14 +23,16 @@
 
 ## Idea
 
-- `Idea` は `Task` と独立したエンティティである。
-- `title` は任意で、空の場合は `description` を必須とする。
-- `description` は Task と共有する `Description` 値オブジェクトを使う。
-- 属性は `title`、`description`、`order`、`pinned` とする。
-- `order` は pinned / unpinned の各グループ内の表示順を表す。
-- `pinned = true` のカードを先に表示し、各グループ内を `order` の昇順にする。
-- `pinned` はカードの固定状態を表す。
-- Idea は作成、編集、削除、ピン留め、並べ替えを行う。
+- `Idea` は `Task` と独立したメモのエンティティである。
+- `title` は任意で、空の場合は本文を必須とする。
+- 本文は Task と共有する `Description` 値オブジェクトを使う。
+- 属性は `title`、`body`、`color`、`pinned`、`created_at`、`updated_at`、`deleted_at` とする。
+- `pinned = true` のカードを先に表示し、残りを更新日時の指定順に並べる。
+- Idea は作成、編集、ピン留め、色変更、ゴミ箱への移動、復元、完全削除を行う。
+- アクティブなメモは `ideas`、ゴミ箱のメモは `ideas_trash` に分けて保持する。
+- 削除は `ideas` から `ideas_trash` へ移し、復元は `ideas_trash` から `ideas` へ移す。移動は DELETE と INSERT を原子的に実行する。
+- ゴミ箱のメモは `deleted_at` から30日以上経過すると日次処理で物理削除する。削除時は添付 R2、添付・画像リンク、他から参照されていない画像 BLOB も後始末する。
+- 添付・画像リンクはゴミ箱中も保持し、復元時にそのまま利用できるようにする。
 
 ## Idea と Task の相互移動
 

@@ -76,18 +76,22 @@ test("saves title-only memos with Ctrl+Enter and the save button without reload 
   await expectStay(page);
 });
 
-test("edits a card title and body inline and persists the debounced PATCH (BDD-TM-044)", async ({ page }) => {
+test("opens the detail dialog from a card click and persists edits there (BDD-TM-044)", async ({ page }) => {
   await gotoIdeas(page);
   const title = `inline ${Date.now()}`;
   await createNote(page, title, "元の本文");
   await page.goto(`/ideas?q=${encodeURIComponent(title)}`);
 
   const card = page.locator(".idea-card").filter({ hasText: title });
+  await expect(card.locator(".idea-card__title")).not.toHaveAttribute("contenteditable", "true");
+  await expect(card.locator(".idea-card__body")).not.toHaveAttribute("contenteditable", "true");
+  await card.locator(".idea-card__body").click();
+  const dialog = page.locator("[data-idea-detail-dialog]");
+  await expect(dialog).toBeVisible();
   const updatedTitle = `${title} 更新`;
-  await card.locator("[data-idea-inline-title]").fill(updatedTitle);
-  await expect(card).toHaveAttribute("data-idea-title", updatedTitle);
-  await card.locator("[data-idea-inline-body]").fill("更新した本文");
-  await expect(card).toHaveAttribute("data-idea-body", "更新した本文");
+  await dialog.getByLabel("メモのタイトル").fill(updatedTitle);
+  await dialog.getByLabel("メモの本文").fill("更新した本文");
+  await dialog.getByRole("button", { name: "閉じる" }).click();
 
   await page.reload();
   const updated = page.locator(".idea-card").filter({ hasText: updatedTitle });
@@ -129,6 +133,7 @@ test("moves a card to trash immediately, restores with Undo, and confirms only p
   const card = page.locator(".idea-card").filter({ hasText: title });
 
   await card.hover();
+  await card.locator("[data-idea-card-more] summary").click();
   await card.locator("[data-idea-card-trash]").click();
   await expect(page.locator(".matrix-modal")).toHaveCount(0);
   await expect(card).toHaveCount(0);
@@ -139,6 +144,7 @@ test("moves a card to trash immediately, restores with Undo, and confirms only p
   await expect(card).toHaveCount(1);
 
   await card.hover();
+  await card.locator("[data-idea-card-more] summary").click();
   await card.locator("[data-idea-card-trash]").click();
   await expect(snackbar).toBeVisible();
   await expect(snackbar).toBeHidden({ timeout: 7000 });
@@ -147,6 +153,7 @@ test("moves a card to trash immediately, restores with Undo, and confirms only p
   const trashed = page.locator(".idea-card").filter({ hasText: title });
   await expect(trashed).toHaveCount(1);
   await trashed.hover();
+  await trashed.locator("[data-idea-card-more] summary").click();
   await trashed.locator("[data-idea-card-purge]").click();
   await expect(page.locator(".matrix-modal")).toContainText("このメモを削除しますか？");
   await page.locator(".matrix-modal-button--danger").click();
@@ -172,7 +179,6 @@ test("fetches and shows a link preview when saving a memo (BDD-TM-054)", async (
         pinned: false,
         created_at: now,
         updated_at: now,
-        archived_at: null,
         deleted_at: null,
         preview_title: "Example post",
         preview_description: "説明",

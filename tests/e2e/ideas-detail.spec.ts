@@ -14,9 +14,7 @@ async function createNote(page: Page, title: string, body: string) {
 
 async function openDetail(page: Page, title: string) {
   const card = page.locator(".idea-card").filter({ hasText: title });
-  await card.hover();
-  await card.locator("[data-idea-card-more] summary").click();
-  await card.locator("[data-idea-detail-open]").click();
+  await card.locator(".idea-card__title").click();
   const dialog = page.locator("[data-idea-detail-dialog]");
   await expect(dialog).toBeVisible();
   return dialog;
@@ -30,13 +28,14 @@ test("opens the Keep-style detail dialog from a card (BDD-TM-044)", async ({ pag
   const dialog = await openDetail(page, title);
   await expect(dialog.getByLabel("メモのタイトル")).toHaveValue(title);
   await expect(dialog.locator("[data-idea-detail-body]")).toHaveValue("最初の本文");
-  // Keep's toolbar: more, background colour and close. Archive lives in the more menu.
+  // Keep's toolbar: more, background colour and close. Archive is gone.
   for (const control of ["palette", "close", "pin"]) {
     await expect(dialog.locator(`[data-idea-detail-${control}]`)).toBeVisible();
   }
-  await expect(dialog.locator("[data-idea-detail-archive]")).toBeHidden();
+  await expect(dialog.locator("[data-idea-detail-archive]")).toHaveCount(0);
   await dialog.locator(".idea-detail__more summary").click();
-  await expect(dialog.locator("[data-idea-detail-archive]")).toBeVisible();
+  await expect(dialog.locator("[data-idea-detail-trash]")).toBeVisible();
+  await expect(dialog.locator("[data-idea-detail-delete]")).toBeVisible();
 });
 
 test("autosaves the title and body, and keeps them after closing (BDD-TM-044)", async ({ page }) => {
@@ -75,7 +74,7 @@ test("changes the colour and pins the note from the dialog (BDD-TM-044)", async 
   await expect(card).toHaveAttribute("data-idea-pinned", "true");
 });
 
-test("deletes the note from the dialog with a confirmation (BDD-TM-044)", async ({ page }) => {
+test("moves the note to trash from the dialog with Undo (BDD-TM-044)", async ({ page }) => {
   await signIn(page);
   const title = `detail delete ${Date.now()}`;
   await createNote(page, title, "");
@@ -84,10 +83,11 @@ test("deletes the note from the dialog with a confirmation (BDD-TM-044)", async 
   await dialog.locator(".idea-detail__more summary").click();
   await dialog.locator("[data-idea-detail-delete]").click();
 
-  await expect(page.locator(".matrix-modal-text")).toContainText("このメモを削除しますか？");
-  await page.locator(".matrix-modal-button--danger").click();
-
   await expect(page.locator(".idea-card").filter({ hasText: title })).toHaveCount(0);
+  const snackbar = page.locator("[data-idea-snackbar]");
+  await expect(snackbar).toBeVisible();
+  await snackbar.locator("[data-idea-snackbar-undo]").click();
+  await expect(page.locator(".idea-card").filter({ hasText: title })).toHaveCount(1);
 });
 
 test("closes the dialog with Escape (BDD-TM-044)", async ({ page }) => {

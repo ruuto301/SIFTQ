@@ -40,14 +40,12 @@ test("supports /, n, Esc shortcuts and traps focus in the detail dialog (BDD-TM-
   await createNote(page, title, "body");
   await page.goto(`/ideas?q=${encodeURIComponent(title)}`);
   const card = page.locator(".idea-card").filter({ hasText: title });
-  const bodyField = card.locator("[data-idea-inline-body]");
-  await bodyField.click();
-  await page.keyboard.type("!");
-  await page.keyboard.press("Escape");
-  expect(await bodyField.evaluate((element) => document.activeElement === element)).toBe(false);
-
-  await card.locator("[data-idea-card-more] summary").click();
-  await card.locator("[data-idea-detail-open]").click();
+  await expect(card.locator(".idea-card__body")).not.toHaveAttribute("contenteditable", "true");
+  await card.hover();
+  await card.locator("[data-idea-select]").check();
+  await expect(page.locator("[data-idea-detail-dialog]")).toBeHidden();
+  await page.locator("[data-idea-bulk-clear]").click();
+  await card.locator(".idea-card__title").click();
   const dialog = page.locator("[data-idea-detail-dialog]");
   await expect(dialog).toBeVisible();
   const titleInput = page.locator("[data-idea-detail-title]");

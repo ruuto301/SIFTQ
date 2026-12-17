@@ -2,10 +2,7 @@ import {
   changeIdeaNoteColor,
   changeIdeaNotePinned,
   filterIdeaNotes,
-  isArchived,
   isDeleted,
-  setNoteArchived,
-  setNoteDeleted,
   sortIdeaNotesByQuery,
 } from "../idea";
 import type { IdeaColor, IdeaNoteCounts, IdeaImage, IdeaNote, IdeaNoteQuery } from "../idea";
@@ -19,24 +16,27 @@ export function createMemoryIdeaRepository(
   initialImages: readonly IdeaImage[] = [],
   initialAttachments: readonly IdeaAttachment[] = [],
 ): IdeaRepository {
-  const notes = new Map(initialNotes.map((note) => [note.id, note]));
+  const notes = new Map(initialNotes.filter((note) => !isDeleted(note)).map((note) => [note.id, note]));
+  const trash = new Map(initialNotes.filter(isDeleted).map((note) => [note.id, note]));
   const images = new Map(initialImages.map((image) => [image.id, image]));
   const attachments = new Map(initialAttachments.map((attachment) => [attachment.id, attachment]));
 
   return {
-    list: (owner_id, query) => listNotes(notes, owner_id, query),
-    counts: (owner_id) => countNotes(notes, owner_id),
+    list: (owner_id, query) => listNotes(notes, trash, owner_id, query),
+    counts: (owner_id) => countNotes(notes, trash, owner_id),
     find: (id, owner_id) => findNote(notes, id, owner_id),
+    findTrash: (id, owner_id) => findTrashNote(trash, id, owner_id),
     insert: (note) => insertNote(notes, note),
     update: (note) => updateNote(notes, note),
-    remove: (id, owner_id) => removeNotes(notes, images, attachments, [id], owner_id, false),
+    remove: (id, owner_id) => bulkTrash(notes, trash, [id], owner_id, true).then((result) => (result.ok ? ok(null) : result)),
     bulkUpdateColor: (ids, owner_id, color) => bulkChange(notes, ids, owner_id, { kind: "color", color }),
     bulkPin: (ids, owner_id, pinned) => bulkChange(notes, ids, owner_id, { kind: "pin", pinned }),
-    bulkRemove: (ids, owner_id) => removeNotes(notes, images, attachments, ids, owner_id, false),
-    bulkArchive: (ids, owner_id, archived) => bulkChange(notes, ids, owner_id, { kind: "archive", archived }),
-    bulkTrash: (ids, owner_id, deleted) => bulkChange(notes, ids, owner_id, { kind: "trash", deleted }),
-    purge: (ids, owner_id) => removeNotes(notes, images, attachments, ids, owner_id, true),
+    bulkRemove: (ids, owner_id) => bulkTrash(notes, trash, ids, owner_id, true).then((result) => (result.ok ? ok(null) : result)),
+    bulkTrash: (ids, owner_id, deleted) => bulkTrash(notes, trash, ids, owner_id, deleted),
+    purge: (ids, owner_id) => purgeNotes(notes, trash, images, attachments, ids, owner_id),
+    listExpiredTrash: (owner_id, cutoff) => listExpiredTrash(trash, owner_id, cutoff),
     listImages: (note_id, owner_id) => listImages(images, note_id, owner_id),
+    referencesImage: (image_id, owner_id) => referencesImage(notes, trash, images, image_id, owner_id),
     insertImage: (link) => insertImage(images, link),
     removeImage: (id, owner_id) => removeImage(images, id, owner_id),
     countImages: (note_id, owner_id) => countImages(images, note_id, owner_id),
@@ -49,37 +49,36 @@ export function createMemoryIdeaRepository(
   };
 }
 
-
-
-function ownedNotes(notes: Map<string, IdeaNote>, owner_id: string): IdeaNote[] {
-  return [...notes.values()].filter((note) => note.owner_id === owner_id);
+function ownedNotes(map: Map<string, IdeaNote>, owner_id: string): IdeaNote[] {
+  return [...map.values()].filter((note) => note.owner_id === owner_id);
 }
 
-function toIdeaNoteCounts(owned: readonly IdeaNote[]): IdeaNoteCounts {
-  const active = owned.filter((note) => !isDeleted(note) && !isArchived(note));
+function toIdeaNoteCounts(active: readonly IdeaNote[], trashed: readonly IdeaNote[]): IdeaNoteCounts {
   return {
     notes: active.length,
     pinned: active.filter((note) => note.pinned).length,
     unpinned: active.filter((note) => !note.pinned).length,
-    archived: owned.filter((note) => !isDeleted(note) && isArchived(note)).length,
-    trash: owned.filter(isDeleted).length,
+    trash: trashed.length,
   };
 }
 
 async function listNotes(
   notes: Map<string, IdeaNote>,
+  trash: Map<string, IdeaNote>,
   owner_id: string,
   query: IdeaNoteQuery | undefined,
 ): Promise<Result<IdeaNote[], IdeaRepositoryError>> {
-  const owned = ownedNotes(notes, owner_id);
-  return ok(sortIdeaNotesByQuery(filterIdeaNotes(owned, query ?? {}), query?.sort));
+  const filter = query?.filter ?? "notes";
+  const source = filter === "trash" ? ownedNotes(trash, owner_id) : ownedNotes(notes, owner_id);
+  return ok(sortIdeaNotesByQuery(filterIdeaNotes(source, query ?? {}), query?.sort));
 }
 
 async function countNotes(
   notes: Map<string, IdeaNote>,
+  trash: Map<string, IdeaNote>,
   owner_id: string,
 ): Promise<Result<IdeaNoteCounts, IdeaRepositoryError>> {
-  return ok(toIdeaNoteCounts(ownedNotes(notes, owner_id)));
+  return ok(toIdeaNoteCounts(ownedNotes(notes, owner_id), ownedNotes(trash, owner_id)));
 }
 
 async function findNote(
@@ -88,6 +87,15 @@ async function findNote(
   owner_id: string,
 ): Promise<Result<IdeaNote | undefined, IdeaRepositoryError>> {
   const note = notes.get(id);
+  return ok(note !== undefined && note.owner_id === owner_id ? note : undefined);
+}
+
+async function findTrashNote(
+  trash: Map<string, IdeaNote>,
+  id: string,
+  owner_id: string,
+): Promise<Result<IdeaNote | undefined, IdeaRepositoryError>> {
+  const note = trash.get(id);
   return ok(note !== undefined && note.owner_id === owner_id ? note : undefined);
 }
 
@@ -103,27 +111,21 @@ async function updateNote(notes: Map<string, IdeaNote>, note: IdeaNote): Promise
   return ok(note);
 }
 
-function selectedNotes(notes: Map<string, IdeaNote>, ids: readonly string[], owner_id: string): IdeaNote[] | null {
+function selectedNotes(map: Map<string, IdeaNote>, ids: readonly string[], owner_id: string): IdeaNote[] | null {
   const selected: IdeaNote[] = [];
   for (const id of ids) {
-    const note = notes.get(id);
+    const note = map.get(id);
     if (note === undefined || note.owner_id !== owner_id) return null;
     selected.push(note);
   }
   return selected;
 }
 
-type BulkChange =
-  | { kind: "color"; color: IdeaColor }
-  | { kind: "pin"; pinned: boolean }
-  | { kind: "archive"; archived: boolean }
-  | { kind: "trash"; deleted: boolean };
+type BulkChange = { kind: "color"; color: IdeaColor } | { kind: "pin"; pinned: boolean };
 
 function applyBulkChange(note: IdeaNote, change: BulkChange, updated_at: string): IdeaNote {
   if (change.kind === "color") return changeIdeaNoteColor(note, change.color, updated_at);
-  if (change.kind === "pin") return changeIdeaNotePinned(note, change.pinned, updated_at);
-  if (change.kind === "archive") return setNoteArchived(note, change.archived, updated_at);
-  return setNoteDeleted(note, change.deleted, updated_at);
+  return changeIdeaNotePinned(note, change.pinned, updated_at);
 }
 
 async function bulkChange(
@@ -137,6 +139,24 @@ async function bulkChange(
   const updated_at = new Date().toISOString();
   const changed = selected.map((note) => applyBulkChange(note, change, updated_at));
   changed.forEach((note) => notes.set(note.id, note));
+  return ok(changed);
+}
+
+async function bulkTrash(
+  notes: Map<string, IdeaNote>,
+  trash: Map<string, IdeaNote>,
+  ids: readonly string[],
+  owner_id: string,
+  deleted: boolean,
+): Promise<Result<IdeaNote[], IdeaRepositoryError>> {
+  const selected = selectedNotes(deleted ? notes : trash, ids, owner_id);
+  if (selected === null) return err({ code: "NOT_FOUND" });
+  const deleted_at = new Date().toISOString();
+  const changed = selected.map((note) => ({ ...note, deleted_at: deleted ? deleted_at : null }));
+  for (const note of selected) {
+    (deleted ? notes : trash).delete(note.id);
+    (deleted ? trash : notes).set(note.id, changed.find((item) => item.id === note.id) ?? note);
+  }
   return ok(changed);
 }
 
@@ -155,20 +175,33 @@ function dropNoteLinks(
   }
 }
 
-async function removeNotes(
+async function purgeNotes(
   notes: Map<string, IdeaNote>,
+  trash: Map<string, IdeaNote>,
   images: Map<string, IdeaImage>,
   attachments: Map<string, IdeaAttachment>,
   ids: readonly string[],
   owner_id: string,
-  requireTrashed: boolean,
 ): Promise<Result<null, IdeaRepositoryError>> {
-  const selected = selectedNotes(notes, ids, owner_id);
-  if (selected === null) return err({ code: "NOT_FOUND" });
-  if (requireTrashed && selected.some((note) => !isDeleted(note))) return err({ code: "INVALID_STATE" });
+  const selected = selectedNotes(trash, ids, owner_id);
+  if (selected === null) {
+    const active = selectedNotes(notes, ids, owner_id);
+    return active !== null ? err({ code: "INVALID_STATE" }) : err({ code: "NOT_FOUND" });
+  }
   dropNoteLinks(images, attachments, selected);
-  selected.forEach((note) => notes.delete(note.id));
+  selected.forEach((note) => trash.delete(note.id));
   return ok(null);
+}
+
+async function listExpiredTrash(
+  trash: Map<string, IdeaNote>,
+  owner_id: string,
+  cutoff: string,
+): Promise<Result<IdeaNote[], IdeaRepositoryError>> {
+  const expired = ownedNotes(trash, owner_id)
+    .filter((note) => note.deleted_at !== null && note.deleted_at <= cutoff)
+    .sort((left, right) => (left.deleted_at ?? "").localeCompare(right.deleted_at ?? "") || left.id.localeCompare(right.id));
+  return ok(expired);
 }
 
 function ownedImages(images: Map<string, IdeaImage>, note_id: string, owner_id: string): IdeaImage[] {
@@ -183,6 +216,20 @@ async function listImages(
   owner_id: string,
 ): Promise<Result<IdeaImage[], IdeaRepositoryError>> {
   return ok(ownedImages(images, note_id, owner_id));
+}
+
+async function referencesImage(
+  notes: Map<string, IdeaNote>,
+  trash: Map<string, IdeaNote>,
+  images: Map<string, IdeaImage>,
+  image_id: string,
+  owner_id: string,
+): Promise<Result<boolean, IdeaRepositoryError>> {
+  const token = `/api/images/${image_id}`;
+  const texts = [...notes.values(), ...trash.values()].filter((note) => note.owner_id === owner_id);
+  const textReferenced = texts.some((note) => note.title.includes(token) || note.body.includes(token));
+  const linked = [...images.values()].some((image) => image.owner_id === owner_id && image.image_id === image_id);
+  return ok(textReferenced || linked);
 }
 
 async function insertImage(
@@ -290,11 +337,3 @@ async function updateAttachmentPreview(
   attachments.set(id, { ...attachment, preview });
   return ok(null);
 }
-
-
-
-
-
-
-
-

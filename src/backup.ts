@@ -1,6 +1,16 @@
-import type { ExecutionContext, ScheduledController } from "@cloudflare/workers-types";
+import type { D1Database, ExecutionContext, ScheduledController } from "@cloudflare/workers-types";
 import { encryptBackup } from "./backup-crypto";
 import { isRecord } from "./records";
+import { purgeExpiredIdeaTrash } from "./idea-purge";
+import type { IdeaAttachmentBucket } from "./routes/idea-attachment-api";
+import { createD1DsMemoRepository } from "./repository/d1-ds-memo-repository";
+import { createD1IdeaRepository } from "./repository/d1-idea-repository";
+import { createD1ImageRepository } from "./repository/image-repository";
+import { createD1TaskRepository } from "./repository/d1-task-repository";
+import type { ImageRepository } from "./repository/image-repository";
+import type { IdeaRepository } from "./repository/idea-repository";
+import type { TaskRepository } from "./repository/task-repository";
+import type { DsMemoRepository } from "./repository/ds-memo-repository";
 
 export const BACKUP_PREFIX = "d1";
 export const BACKUP_MANIFEST_KEY = "d1/manifest.json";
@@ -246,8 +256,46 @@ export async function runBackup(env: BackupEnv, now: Date = new Date()): Promise
   };
 }
 
-/** Cron entry point: creates the daily backup; failures surface in Workers logs. */
-export async function scheduled(_controller: ScheduledController, env: BackupEnv, _ctx: ExecutionContext): Promise<void> {
-  await runBackup(env);
+/** Bindings available to the daily scheduled maintenance job. */
+export type ScheduledEnv = Omit<BackupEnv, "DB"> & {
+  DB?: D1Database;
+  ATTACHMENTS?: IdeaAttachmentBucket | null;
+  IDEA_REPOSITORY?: IdeaRepository;
+  IMAGE_REPOSITORY?: ImageRepository;
+  TASK_REPOSITORY?: TaskRepository;
+  DS_MEMO_REPOSITORY?: DsMemoRepository;
+};
+
+function maintenanceRepository<T>(
+  env: ScheduledEnv,
+  override: T | undefined,
+  fromDatabase: (db: D1Database) => T,
+): T | undefined {
+  if (override !== undefined) return override;
+  return env.DB === undefined ? undefined : fromDatabase(env.DB);
+}
+
+/** Runs the daily backup and purges ideas trashed at least 30 days ago. */
+export async function runScheduledMaintenance(env: ScheduledEnv, now: Date = new Date()): Promise<void> {
+  await runBackup(env, now);
+  const ideas = maintenanceRepository(env, env.IDEA_REPOSITORY, createD1IdeaRepository);
+  const images = maintenanceRepository(env, env.IMAGE_REPOSITORY, createD1ImageRepository);
+  const tasks = maintenanceRepository(env, env.TASK_REPOSITORY, createD1TaskRepository);
+  if (ideas === undefined || images === undefined || tasks === undefined) return;
+  const dsMemos = maintenanceRepository(env, env.DS_MEMO_REPOSITORY, createD1DsMemoRepository);
+  const result = await purgeExpiredIdeaTrash({
+    ideas,
+    images,
+    tasks,
+    ...(dsMemos === undefined ? {} : { dsMemos }),
+    attachments: env.ATTACHMENTS ?? null,
+    now,
+  });
+  if (!result.ok) throw new Error(`ideas trash purge failed: ${result.error.code}`);
+}
+
+/** Cron entry point: daily backup and trash purge; failures surface in Workers logs. */
+export async function scheduled(_controller: ScheduledController, env: ScheduledEnv, _ctx: ExecutionContext): Promise<void> {
+  await runScheduledMaintenance(env);
 }
 

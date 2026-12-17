@@ -18,7 +18,7 @@ import type { IdeaAttachment } from "../idea-attachment";
 import { isIdeaRecord } from "../idea";
 import { err, ok } from "../task";
 import type { Result } from "../task";
-import { errorStatus, findOwned, problem, readJsonRecord, respondRemoved } from "./api-helpers";
+import { errorStatus, findOwned, problem, readJsonRecord } from "./api-helpers";
 import type { AppEnv } from "../app-env";
 import type { IdeaRepository } from "../repository/idea-repository";
 
@@ -211,10 +211,22 @@ async function patchAttachmentPreview(c: Context<AppEnv>, ideaRepository: IdeaRe
   return c.json(attachmentSummary(found.value));
 }
 
-async function deleteAttachment(c: Context<AppEnv>, ideaRepository: IdeaRepositoryFactory) {
+async function deleteAttachment(
+  c: Context<AppEnv>,
+  bucket: IdeaAttachmentBucketFactory,
+  ideaRepository: IdeaRepositoryFactory,
+) {
   const id = c.req.param("id");
   if (id === undefined) return problem(c, 404, "NOT_FOUND");
-  return respondRemoved(c, ideaRepository(c).removeAttachment(id, OWNER_ID));
+  const repository = ideaRepository(c);
+  const found = await repository.findAttachment(id, OWNER_ID);
+  if (!found.ok) return problem(c, 500, found.error.code);
+  if (found.value === undefined) return problem(c, 404, "NOT_FOUND");
+  const removed = await repository.removeAttachment(id, OWNER_ID);
+  if (!removed.ok) return problem(c, errorStatus(removed.error.code), removed.error.code);
+  const store = bucket(c);
+  if (store !== null) await store.delete(found.value.r2_key);
+  return c.body(null, 204);
 }
 
 async function serveAttachment(
@@ -242,6 +254,6 @@ export function registerIdeaAttachmentApiRoutes(
   app.post("/api/ideas/notes/:id/attachments", (c) => uploadAttachment(c, ideaRepository, bucket));
   app.get("/api/ideas/notes/:id/attachments", (c) => listNoteAttachments(c, ideaRepository));
   app.patch("/api/ideas/attachments/:id", (c) => patchAttachmentPreview(c, ideaRepository));
-  app.delete("/api/ideas/attachments/:id", (c) => deleteAttachment(c, ideaRepository));
+  app.delete("/api/ideas/attachments/:id", (c) => deleteAttachment(c, bucket, ideaRepository));
   app.get("/api/attachments/:id", (c) => serveAttachment(c, ideaRepository, bucket));
 }

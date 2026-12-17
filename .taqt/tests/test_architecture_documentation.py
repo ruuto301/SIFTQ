@@ -39,6 +39,8 @@ INTERFACE_FILES = {
     ROOT / "src/mcp/types.ts",
     ROOT / "src/app-env.ts",
     ROOT / "src/image-cleanup.ts",
+    ROOT / "src/backup.ts",
+    ROOT / "src/routes/idea-api.ts",
 }
 
 

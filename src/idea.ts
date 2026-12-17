@@ -4,8 +4,8 @@ import type { Result } from "./task";
 export const IDEA_COLORS = ["default", "red", "orange", "yellow", "green", "blue", "purple"] as const;
 export type IdeaColor = (typeof IDEA_COLORS)[number];
 
-/** `notes` is the default view; archived and trashed notes leave it. */
-export const IDEA_FILTERS = ["notes", "pinned", "unpinned", "archived", "trash"] as const;
+/** `notes` is the default view; only trashed notes leave it. */
+export const IDEA_FILTERS = ["notes", "pinned", "unpinned", "trash"] as const;
 export type IdeaFilter = (typeof IDEA_FILTERS)[number];
 
 export const IDEA_TITLE_MAX_CODE_POINTS = TASK_TITLE_MAX_CODE_POINTS;
@@ -59,7 +59,6 @@ export type IdeaNote = {
   pinned: boolean;
   created_at: string;
   updated_at: string;
-  archived_at: string | null;
   deleted_at: string | null;
 } & IdeaPreviewFields;
 
@@ -163,7 +162,6 @@ export function isIdeaNote(value: unknown): value is IdeaNote {
     typeof value["pinned"] === "boolean" &&
     typeof value["created_at"] === "string" &&
     typeof value["updated_at"] === "string" &&
-    isNullableString(value["archived_at"]) &&
     isNullableString(value["deleted_at"]) &&
     hasIdeaPreviewFields(value)
   );
@@ -237,20 +235,14 @@ export function isIdeaBodyValid(body: string): boolean {
   return isTaskDescriptionValid(body);
 }
 
-export function isArchived(note: IdeaNote): boolean {
-  return note.archived_at !== null;
-}
-
 export function isDeleted(note: IdeaNote): boolean {
   return note.deleted_at !== null;
 }
 
-/** A note belongs to exactly one view: trashed wins over archived, and both leave `notes`. */
+/** A note belongs to exactly one view: trashed notes only appear in `trash`. */
 export function noteMatchesFilter(note: IdeaNote, filter: IdeaFilter): boolean {
   if (isDeleted(note)) return filter === "trash";
   if (filter === "trash") return false;
-  if (isArchived(note)) return filter === "archived";
-  if (filter === "archived") return false;
   if (filter === "pinned") return note.pinned;
   if (filter === "unpinned") return !note.pinned;
   return true;
@@ -374,10 +366,6 @@ export function changeIdeaNotePinned(note: IdeaNote, pinned: boolean, updated_at
   return { ...note, pinned, updated_at };
 }
 
-export function setNoteArchived(note: IdeaNote, archived: boolean, updated_at: string): IdeaNote {
-  return { ...note, archived_at: archived ? updated_at : null, updated_at };
-}
-
 export function setNoteDeleted(note: IdeaNote, deleted: boolean, updated_at: string): IdeaNote {
   return { ...note, deleted_at: deleted ? updated_at : null, updated_at };
 }
@@ -386,7 +374,6 @@ export type IdeaNoteCounts = {
   notes: number;
   pinned: number;
   unpinned: number;
-  archived: number;
   trash: number;
 };
 
@@ -417,7 +404,6 @@ export function createIdeaNote(input: CreateIdeaNoteInput): Result<IdeaNote, Ide
     pinned: input.pinned ?? false,
     created_at: input.created_at,
     updated_at: input.created_at,
-    archived_at: null,
     deleted_at: null,
     ...EMPTY_IDEA_PREVIEW,
   });
