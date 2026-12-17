@@ -25,6 +25,7 @@ export function createMemoryIdeaRepository(
     list: (owner_id, query) => listNotes(notes, trash, owner_id, query),
     counts: (owner_id) => countNotes(notes, trash, owner_id),
     find: (id, owner_id) => findNote(notes, id, owner_id),
+    findTrash: (id, owner_id) => findTrashNote(trash, id, owner_id),
     insert: (note) => insertNote(notes, note),
     update: (note) => updateNote(notes, note),
     remove: (id, owner_id) => bulkTrash(notes, trash, [id], owner_id, true).then((result) => (result.ok ? ok(null) : result)),
@@ -35,7 +36,7 @@ export function createMemoryIdeaRepository(
     purge: (ids, owner_id) => purgeNotes(notes, trash, images, attachments, ids, owner_id),
     listExpiredTrash: (owner_id, cutoff) => listExpiredTrash(trash, owner_id, cutoff),
     listImages: (note_id, owner_id) => listImages(images, note_id, owner_id),
-    listAllImages: (owner_id) => listAllImages(images, owner_id),
+    referencesImage: (image_id, owner_id) => referencesImage(notes, trash, images, image_id, owner_id),
     insertImage: (link) => insertImage(images, link),
     removeImage: (id, owner_id) => removeImage(images, id, owner_id),
     countImages: (note_id, owner_id) => countImages(images, note_id, owner_id),
@@ -86,6 +87,15 @@ async function findNote(
   owner_id: string,
 ): Promise<Result<IdeaNote | undefined, IdeaRepositoryError>> {
   const note = notes.get(id);
+  return ok(note !== undefined && note.owner_id === owner_id ? note : undefined);
+}
+
+async function findTrashNote(
+  trash: Map<string, IdeaNote>,
+  id: string,
+  owner_id: string,
+): Promise<Result<IdeaNote | undefined, IdeaRepositoryError>> {
+  const note = trash.get(id);
   return ok(note !== undefined && note.owner_id === owner_id ? note : undefined);
 }
 
@@ -208,14 +218,18 @@ async function listImages(
   return ok(ownedImages(images, note_id, owner_id));
 }
 
-async function listAllImages(
+async function referencesImage(
+  notes: Map<string, IdeaNote>,
+  trash: Map<string, IdeaNote>,
   images: Map<string, IdeaImage>,
+  image_id: string,
   owner_id: string,
-): Promise<Result<IdeaImage[], IdeaRepositoryError>> {
-  const all = [...images.values()]
-    .filter((image) => image.owner_id === owner_id)
-    .sort((left, right) => left.id.localeCompare(right.id));
-  return ok(all);
+): Promise<Result<boolean, IdeaRepositoryError>> {
+  const token = `/api/images/${image_id}`;
+  const texts = [...notes.values(), ...trash.values()].filter((note) => note.owner_id === owner_id);
+  const textReferenced = texts.some((note) => note.title.includes(token) || note.body.includes(token));
+  const linked = [...images.values()].some((image) => image.owner_id === owner_id && image.image_id === image_id);
+  return ok(textReferenced || linked);
 }
 
 async function insertImage(

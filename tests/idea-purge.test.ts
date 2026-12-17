@@ -169,6 +169,17 @@ describe("idea trash purge image references (BDD-TM-063)", () => {
     }
   });
 
+  it("deletes image blobs referenced only in the purged note body", async () => {
+    const expired = note({ id: "expired", deleted_at: "2026-01-01T00:00:00.000Z", body: "![](/api/images/img-body-only)" });
+    const deps = await createDeps([expired]);
+    await deps.images.insert(image("img-body-only"));
+
+    const result = await purgeExpiredIdeaTrash({ ...deps, attachments: deps.bucket, now: NOW });
+
+    expect(result).toEqual({ ok: true, value: { notes: 1, attachments: 0, images: ["img-body-only"] } });
+    expect(await deps.images.find("img-body-only", "local")).toEqual({ ok: true, value: undefined });
+  });
+
   it("does not purge active notes or remove their attachments", async () => {
     const deps = await createDeps([note({ id: "active" })]);
     const file = attachment("att-active", "active");

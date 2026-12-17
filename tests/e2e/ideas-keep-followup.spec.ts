@@ -124,6 +124,16 @@ test("shows trash notice, hides pin and colour, and restores or purges from the 
   await expect(card).toHaveCount(1);
   await expect(card.locator("[data-idea-pin]")).toHaveCount(0);
   await expect(card.locator("[data-idea-palette]")).toHaveCount(0);
+  await card.locator(".idea-card__title").click();
+  const dialog = page.locator("[data-idea-detail-dialog]");
+  await expect(dialog).toBeVisible();
+  await dialog.locator(".idea-detail__more summary").click();
+  await expect(dialog.locator("[data-idea-detail-restore]")).toBeVisible();
+  await expect(dialog.locator("[data-idea-detail-trash]")).toBeHidden();
+  await expect(dialog.locator("[data-idea-detail-pin]")).toBeHidden();
+  await expect(dialog.getByLabel("メモのタイトル")).toHaveAttribute("readonly");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
   await card.hover();
   await card.locator("[data-idea-card-more] summary").click();
   const menu = card.locator(".idea-card__more-menu");

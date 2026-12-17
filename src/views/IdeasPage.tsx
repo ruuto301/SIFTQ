@@ -760,6 +760,9 @@ function IdeaDetailMoreMenu() {
         ⋯
       </summary>
       <div class="idea-detail__menu">
+        <button type="button" data-idea-detail-restore hidden>
+          元に戻す
+        </button>
         <button type="button" data-idea-detail-trash>
           ゴミ箱へ
         </button>

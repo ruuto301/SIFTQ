@@ -2501,6 +2501,7 @@ function ideaDetailPatch(root, body) {
   return ideaApi("/api/ideas/notes/" + encodeURIComponent(id), { method: "PATCH", body: JSON.stringify(body) });
 }
 function ideaDetailSave(root) {
+  if (root.getAttribute("data-idea-detail-mode") === "trash") return Promise.resolve();
   var title = ideaDetailField(root, "title");
   var body = ideaDetailField(root, "body");
   if (!title || !body) return;
@@ -2534,16 +2535,36 @@ function ideaDetailOpen(card) {
   var root = ideaDetail();
   if (!root) return;
   root.__ideaReturnFocus = document.activeElement;
+  var page = ideaPage();
+  var trashed = card.getAttribute("data-idea-deleted") === "true" || (page && page.getAttribute("data-idea-filter") === "trash");
   root.setAttribute("data-idea-note-id", ideaCardId(card) || "");
+  root.setAttribute("data-idea-detail-mode", trashed ? "trash" : "active");
   var title = ideaDetailField(root, "title");
   var body = ideaDetailField(root, "body");
   if (title) title.value = card.getAttribute("data-idea-title") || "";
+  if (title) title.readOnly = trashed;
   if (body) body.value = card.getAttribute("data-idea-body") || "";
   var detailEditor = root.querySelector("[data-idea-body-editor]");
-  if (detailEditor) ideaEditorRender(detailEditor, card.getAttribute("data-idea-body") || "");
+  if (detailEditor) {
+    ideaEditorRender(detailEditor, card.getAttribute("data-idea-body") || "");
+    detailEditor.setAttribute("contenteditable", trashed ? "false" : "true");
+  }
   ideaDetailSetColor(root, card.getAttribute("data-idea-color") || "default");
   var pin = ideaDetailField(root, "pin");
-  if (pin) pin.setAttribute("aria-pressed", card.getAttribute("data-idea-pinned") === "true" ? "true" : "false");
+  if (pin) {
+    pin.setAttribute("aria-pressed", card.getAttribute("data-idea-pinned") === "true" ? "true" : "false");
+    pin.hidden = trashed;
+  }
+  var palette = ideaDetailField(root, "palette");
+  if (palette) palette.hidden = trashed;
+  var swatches = ideaDetailField(root, "swatches");
+  if (swatches) swatches.hidden = true;
+  var restore = ideaDetailField(root, "restore");
+  if (restore) restore.hidden = !trashed;
+  var trashButton = ideaDetailField(root, "trash");
+  if (trashButton) trashButton.hidden = trashed;
+  var deleteButton = ideaDetailField(root, "delete");
+  if (deleteButton) deleteButton.textContent = trashed ? "完全に削除" : "削除";
   ideaDetailRenderImages(root, card);
   ideaDetailRenderAttachments(root, card);
   ideaGrowDetail(root);
@@ -2567,6 +2588,20 @@ function ideaDetailClose() {
   root.__ideaReturnFocus = null;
   if (back && document.contains(back) && typeof back.focus === "function") back.focus();
 }
+function ideaDetailRestore(root) {
+  var id = root.getAttribute("data-idea-note-id") || "";
+  if (!id) return;
+  var card = ideaDetailCard(root);
+  if (!card) {
+    ideaBulk({ ids: [id], action: "restore" }).then(function () { ideaDetailClose(); }).catch(function () {
+      ideaDetailError(root, "元に戻せませんでした。");
+    });
+    return;
+  }
+  ideaRestoreCards([card]).then(function () { ideaDetailClose(); }).catch(function () {
+    ideaDetailError(root, "元に戻せませんでした。");
+  });
+}
 function ideaDetailTrash(root) {
   var id = root.getAttribute("data-idea-note-id") || "";
   if (!id) return;
@@ -2584,7 +2619,7 @@ function ideaDetailDelete(root) {
   if (!id) return;
   var card = ideaDetailCard(root);
   var page = ideaPage();
-  var purged = (page && page.getAttribute("data-idea-filter") === "trash") || (card && card.getAttribute("data-idea-deleted") === "true");
+  var purged = root.getAttribute("data-idea-detail-mode") === "trash" || (page && page.getAttribute("data-idea-filter") === "trash") || (card && card.getAttribute("data-idea-deleted") === "true");
   if (!purged) {
     ideaDetailTrash(root);
     return;
@@ -2643,6 +2678,8 @@ function initializeIdeaDetail(page) {
   if (close) close.addEventListener("click", ideaDetailClose);
   var backdrop = root.querySelector("[data-idea-detail-backdrop]");
   if (backdrop) backdrop.addEventListener("click", ideaDetailClose);
+  var restore = ideaDetailField(root, "restore");
+  if (restore) restore.addEventListener("click", function () { ideaDetailRestore(root); });
   var trash = ideaDetailField(root, "trash");
   if (trash) trash.addEventListener("click", function () { ideaDetailTrash(root); });
   var remove = ideaDetailField(root, "delete");

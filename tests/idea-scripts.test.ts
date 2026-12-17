@@ -77,9 +77,11 @@ describe("Ideas Keep UX browser script", () => {
     expect(IDEA_SCRIPT).toContain("data-idea-open");
   });
 
-  it("restores trashed notes from the card menu and bulk bar", () => {
+  it("restores trashed notes from the card menu, detail dialog and bulk bar", () => {
     expect(IDEA_SCRIPT).toContain("function ideaRestoreCards(cards)");
     expect(IDEA_SCRIPT).toContain("data-idea-card-restore");
+    expect(IDEA_SCRIPT).toContain('ideaDetailField(root, "restore")');
+    expect(IDEA_SCRIPT).toContain("data-idea-detail-mode");
     expect(IDEA_SCRIPT).toContain("data-idea-bulk-restore");
   });
 

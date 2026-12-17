@@ -18,7 +18,7 @@ import type { IdeaAttachment } from "../idea-attachment";
 import { isIdeaRecord } from "../idea";
 import { err, ok } from "../task";
 import type { Result } from "../task";
-import { errorStatus, findOwned, problem, readJsonRecord, respondRemoved } from "./api-helpers";
+import { errorStatus, findOwned, problem, readJsonRecord } from "./api-helpers";
 import type { AppEnv } from "../app-env";
 import type { IdeaRepository } from "../repository/idea-repository";
 
@@ -222,9 +222,11 @@ async function deleteAttachment(
   const found = await repository.findAttachment(id, OWNER_ID);
   if (!found.ok) return problem(c, 500, found.error.code);
   if (found.value === undefined) return problem(c, 404, "NOT_FOUND");
+  const removed = await repository.removeAttachment(id, OWNER_ID);
+  if (!removed.ok) return problem(c, errorStatus(removed.error.code), removed.error.code);
   const store = bucket(c);
   if (store !== null) await store.delete(found.value.r2_key);
-  return respondRemoved(c, repository.removeAttachment(id, OWNER_ID));
+  return c.body(null, 204);
 }
 
 async function serveAttachment(

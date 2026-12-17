@@ -11,61 +11,48 @@ export function descriptionImageTokens(description: string): string[] {
   return description.match(IMAGE_TOKEN) ?? [];
 }
 
+export function imageIdFromToken(token: string): string {
+  return token.startsWith(IMAGE_PATH_PREFIX) ? token.slice(IMAGE_PATH_PREFIX.length) : token;
+}
+
 function unique(values: readonly string[]): string[] {
   return [...new Set(values)];
 }
-
-type ReferenceData = {
-  taskDescriptions: readonly string[];
-  ideaTexts: readonly string[];
-  linkedImageIds: ReadonlySet<string>;
-  dsMemoContent: string;
-};
 
 export type CleanupDeps = {
   tasks: TaskRepository;
   ideas: IdeaRepository;
   images: ImageRepository;
   dsMemos?: DsMemoRepository;
+  ownerId?: string;
 };
 
-async function loadReferenceData(deps: CleanupDeps): Promise<ReferenceData | null> {
-  const tasks = await deps.tasks.list();
-  const activeIdeas = await deps.ideas.list("local", { filter: "notes" });
-  const trashedIdeas = await deps.ideas.list("local", { filter: "trash" });
-  const imageLinks = await deps.ideas.listAllImages("local");
-  const dsMemo = deps.dsMemos ? await deps.dsMemos.get("local") : null;
-  if (!tasks.ok || !activeIdeas.ok || !trashedIdeas.ok || !imageLinks.ok || (dsMemo !== null && !dsMemo.ok)) return null;
-  return {
-    taskDescriptions: tasks.value.map((task) => task.description),
-    ideaTexts: [...activeIdeas.value, ...trashedIdeas.value].map((note) => `${note.title}\n${note.body}`),
-    linkedImageIds: new Set(imageLinks.value.map((link) => link.image_id)),
-    dsMemoContent: dsMemo !== null && dsMemo.ok ? dsMemo.value.content : "",
-  };
-}
-
-function isReferenced(token: string, refs: ReferenceData): boolean {
-  const id = token.startsWith(IMAGE_PATH_PREFIX) ? token.slice(IMAGE_PATH_PREFIX.length) : token;
-  return (
-    refs.taskDescriptions.some((description) => description.includes(token)) ||
-    refs.ideaTexts.some((text) => text.includes(token)) ||
-    refs.dsMemoContent.includes(token) ||
-    refs.linkedImageIds.has(id)
-  );
-}
-
-async function deleteUnreferencedTokens(
-  tokens: readonly string[],
+async function isTokenReferenced(
+  token: string,
   deps: CleanupDeps,
-): Promise<string[]> {
+  ownerId: string,
+  taskDescriptions: readonly string[],
+  dsMemoContent: string,
+): Promise<boolean> {
+  if (taskDescriptions.some((description) => description.includes(token))) return true;
+  if (dsMemoContent.includes(token)) return true;
+  const referenced = await deps.ideas.referencesImage(imageIdFromToken(token), ownerId);
+  return !referenced.ok || referenced.value;
+}
+
+async function deleteUnreferencedTokens(tokens: readonly string[], deps: CleanupDeps): Promise<string[]> {
   if (tokens.length === 0) return [];
-  const refs = await loadReferenceData(deps);
-  if (refs === null) return [];
+  const ownerId = deps.ownerId ?? "local";
+  const tasks = await deps.tasks.list();
+  const dsMemo = deps.dsMemos ? await deps.dsMemos.get(ownerId) : null;
+  if (!tasks.ok || (dsMemo !== null && !dsMemo.ok)) return [];
+  const taskDescriptions = tasks.value.map((task) => task.description);
+  const dsMemoContent = dsMemo !== null && dsMemo.ok ? dsMemo.value.content : "";
   const deleted: string[] = [];
   for (const token of tokens) {
-    if (isReferenced(token, refs)) continue;
-    const id = token.startsWith(IMAGE_PATH_PREFIX) ? token.slice(IMAGE_PATH_PREFIX.length) : token;
-    const result = await deps.images.delete(id, "local");
+    if (await isTokenReferenced(token, deps, ownerId, taskDescriptions, dsMemoContent)) continue;
+    const id = imageIdFromToken(token);
+    const result = await deps.images.delete(id, ownerId);
     if (result.ok && result.value) deleted.push(id);
   }
   return deleted;

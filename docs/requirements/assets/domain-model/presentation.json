@@ -232,13 +232,6 @@
           }
         },
         {
-          "name": "アーカイブする",
-          "entity": "ideas",
-          "changes": {
-            "archived_at": "アーカイブ日時"
-          }
-        },
-        {
           "name": "ゴミ箱へ移す",
           "entity": "ideas",
           "changes": {
@@ -350,7 +343,6 @@
         "delete",
         "pin",
         "color",
-        "archive",
         "trash",
         "restore",
         "purge",
@@ -512,7 +504,7 @@
     },
     {
       "from": "P14",
-      "on": "まとめて色 / ピン / アーカイブ / ゴミ箱",
+      "on": "まとめて色 / ピン / ゴミ箱",
       "to": "P14",
       "call": "ideas_notes_bulk"
     }

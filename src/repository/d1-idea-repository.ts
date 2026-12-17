@@ -38,7 +38,6 @@ const IDEA_ATTACHMENT_SELECT = `SELECT ${IDEA_ATTACHMENT_COLUMNS} FROM idea_atta
 /** 一覧系クエリの共通上限。 */
 const IDEA_ROW_LIMIT = 50;
 const IDEA_BULK_LIMIT = 50;
-const IDEA_IMAGE_OWNER_LIMIT = 1000;
 const IDEA_TRASH_PURGE_LIMIT = 200;
 
 const NULLABLE_NOTE_COLUMNS = [
@@ -137,7 +136,8 @@ export function createD1IdeaRepository(db: D1Database): IdeaRepository {
   return {
     list: (owner_id, query) => listNotes(db, owner_id, query),
     counts: (owner_id) => countNotes(db, owner_id),
-    find: (id, owner_id) => findNote(db, id, owner_id),
+    find: (id, owner_id) => findNoteBySelect(db, IDEAS_SELECT, true, id, owner_id),
+    findTrash: (id, owner_id) => findNoteBySelect(db, TRASH_SELECT, false, id, owner_id),
     insert: (note) => insertNote(db, note),
     update: (note) => updateNote(db, note),
     remove: (id, owner_id) =>
@@ -150,7 +150,7 @@ export function createD1IdeaRepository(db: D1Database): IdeaRepository {
     purge: (ids, owner_id) => purgeNotes(db, ids, owner_id),
     listExpiredTrash: (owner_id, cutoff) => listExpiredTrash(db, owner_id, cutoff),
     listImages: (note_id, owner_id) => listImages(db, note_id, owner_id),
-    listAllImages: (owner_id) => listAllImages(db, owner_id),
+    referencesImage: (image_id, owner_id) => referencesImage(db, image_id, owner_id),
     insertImage: (link) => insertImage(db, link),
     removeImage: (id, owner_id) => runMutationNotFound(db, "DELETE FROM idea_images WHERE id = ? AND owner_id = ?", [id, owner_id]),
     countImages: (note_id, owner_id) => countOwnedRows(db, "idea_images", "", note_id, owner_id),
@@ -261,13 +261,16 @@ async function countNotes(db: D1Database, owner_id: string): Promise<Result<Idea
   return ok(toIdeaNoteCounts({ ...row, ...trashRow }));
 }
 
-async function findNote(
+async function findNoteBySelect(
   db: D1Database,
+  select: string,
+  activeOnly: boolean,
   id: string,
   owner_id: string,
 ): Promise<Result<IdeaNote | undefined, IdeaRepositoryError>> {
+  const archived = activeOnly ? " AND archived_at IS NULL" : "";
   const row = await db
-    .prepare(`${IDEAS_SELECT} WHERE id = ? AND owner_id = ? AND archived_at IS NULL`)
+    .prepare(`${select} WHERE id = ? AND owner_id = ?${archived}`)
     .bind(id, owner_id)
     .first<Record<string, unknown>>();
   return ok(row === null ? undefined : toIdeaNote(row));
@@ -505,15 +508,24 @@ async function listImages(
   return ok(rows.map(toIdeaImage).filter((link): link is IdeaImage => link !== undefined));
 }
 
-async function listAllImages(
+async function referencesImage(
   db: D1Database,
+  image_id: string,
   owner_id: string,
-): Promise<Result<IdeaImage[], IdeaRepositoryError>> {
-  const result = await db
-    .prepare(`${IDEA_IMAGE_SELECT} WHERE owner_id = ? ORDER BY id ASC LIMIT ${IDEA_IMAGE_OWNER_LIMIT}`)
-    .bind(owner_id)
-    .all<Record<string, unknown>>();
-  return ok(result.results.map(toIdeaImage).filter((link): link is IdeaImage => link !== undefined));
+): Promise<Result<boolean, IdeaRepositoryError>> {
+  const token = `/api/images/${image_id}`;
+  const pattern = `%${escapeLike(token)}%`;
+  const row = await db
+    .prepare(
+      `SELECT (
+        EXISTS(SELECT 1 FROM ideas WHERE owner_id = ? AND archived_at IS NULL AND (title LIKE ? ESCAPE '\\' OR body LIKE ? ESCAPE '\\'))
+        OR EXISTS(SELECT 1 FROM ideas_trash WHERE owner_id = ? AND (title LIKE ? ESCAPE '\\' OR body LIKE ? ESCAPE '\\'))
+        OR EXISTS(SELECT 1 FROM idea_images WHERE owner_id = ? AND image_id = ?)
+      ) AS referenced`,
+    )
+    .bind(owner_id, pattern, pattern, owner_id, pattern, pattern, owner_id, image_id)
+    .first<{ referenced: number }>();
+  return ok(row?.referenced === 1);
 }
 
 async function insertImage(db: D1Database, link: IdeaImage): Promise<Result<IdeaImage, IdeaRepositoryError>> {
