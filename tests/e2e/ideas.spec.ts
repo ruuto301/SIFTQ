@@ -17,6 +17,7 @@ test("creates, pins, searches, and deletes an Ideas note without reloading the p
   await page.locator("[data-idea-composer-trigger]").click();
   await page.locator("[data-idea-composer]").getByLabel("メモのタイトル").fill(title);
   await page.locator("[data-idea-composer]").getByLabel("メモの本文").fill("e2e body");
+  await page.locator("[data-idea-composer-palette]").click();
   await page.locator('[data-idea-composer-color="blue"]').click();
   await page.locator("[data-idea-composer-save]").click();
 

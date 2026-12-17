@@ -352,8 +352,14 @@ describe("Ideas screen follows the agreed mock (BDD-TM-037)", () => {
     expect(html).toContain("メモを取る...");
     expect(html).not.toContain("data-idea-side-new");
     expect(html).toContain('placeholder="メモを検索（タイトル / 本文）"');
-    expect(html).toContain('placeholder="新しいメモのタイトル"');
-    expect(html).toContain("Ctrl+V で画像を貼り付け");
+    expect(html).toContain('placeholder="タイトル"');
+    expect(html).toContain('data-placeholder="メモを取る..."');
+    expect(html).not.toContain('placeholder="新しいメモのタイトル"');
+    expect(html).not.toContain("本文。Ctrl+V で画像を貼り付けできます。");
+    expect(html).toContain("data-idea-composer-palette");
+    expect(html).toContain("data-idea-composer-image-add");
+    expect(html).toContain("data-idea-composer-save");
+    expect(html).toContain("data-idea-composer-cancel");
   });
 
   it("shows the search clear control only when a query is present", async () => {
@@ -362,6 +368,31 @@ describe("Ideas screen follows the agreed mock (BDD-TM-037)", () => {
     const filtered = await (await request("/ideas?q=memo")).text();
     expect(filtered).toContain("data-idea-search-clear");
     expect(filtered).toContain('value="memo"');
+  });
+});
+
+describe("Ideas composer toolbar order (BDD-TM-037)", () => {
+  it("orders the toolbar like Google Keep", async () => {
+    const html = await (await request("/ideas")).text();
+    const order = [
+      "data-idea-composer-format",
+      "data-idea-composer-palette",
+      "data-idea-composer-reminder",
+      "data-idea-composer-collaborator",
+      "data-idea-composer-image-add",
+      "data-idea-composer-more",
+      "data-idea-composer-undo",
+      "data-idea-composer-redo",
+      "data-idea-composer-save",
+      "data-idea-composer-cancel",
+    ];
+    let previous = -1;
+    for (const selector of order) {
+      const position = html.indexOf(selector);
+      expect(position).toBeGreaterThanOrEqual(0);
+      expect(position).toBeGreaterThan(previous);
+      previous = position;
+    }
   });
 });
 
@@ -575,6 +606,8 @@ describe("Ideas multi-select and bulk actions (BDD-TM-045)", () => {
     expect(html).toContain("data-idea-bulk-pin");
     expect(html).toContain("data-idea-bulk-color=");
     expect(html).toContain("data-idea-snackbar");
+    expect(html.indexOf("data-idea-search")).toBeLessThan(html.indexOf("data-idea-bulk-bar"));
+    expect(html.indexOf("data-idea-bulk-bar")).toBeLessThan(html.indexOf("data-idea-composer"));
   });
 
   it("shows restore and purge instead of color, pin and trash in the trash view", async () => {

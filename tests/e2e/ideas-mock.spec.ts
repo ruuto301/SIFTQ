@@ -25,9 +25,12 @@ test("hides the removed filter panel and keeps the new memo button and agreed wo
   await page.locator("[data-idea-composer-trigger]").click();
   await expect(page.locator("[data-idea-composer-editor]")).toBeVisible();
   await expect(page.locator("[data-idea-composer]").getByLabel("メモのタイトル")).toBeFocused();
-  await expect(page.getByPlaceholder("新しいメモのタイトル")).toBeVisible();
-  await expect(page.locator("[data-idea-composer] [data-idea-body-editor]")).toBeVisible();
-  await expect(page.getByText("📋 Ctrl+V で画像を貼り付け")).toBeVisible();
+  await expect(page.locator("[data-idea-composer]").getByPlaceholder("タイトル")).toBeVisible();
+  const editor = page.locator("[data-idea-composer] [data-idea-body-editor]");
+  await expect(editor).toBeVisible();
+  await expect(editor).toHaveAttribute("data-placeholder", "メモを取る...");
+  await expect(page.locator("[data-idea-composer-toolbar]")).toBeVisible();
+  await expect(page.locator("[data-idea-composer-image-add]")).toBeVisible();
 });
 
 test("keeps the removed filter state out of localStorage (BDD-TM-037)", async ({ page }) => {
@@ -70,10 +73,18 @@ test("supports bulk selection and a full-width search (BDD-TM-045)", async ({ pa
   await expect(page.locator("[data-idea-bulk-bar]")).toBeHidden();
 
   // The search pill takes the toolbar width, so the box is much wider than its old 200px.
-  const search = await page.locator("[data-idea-search-input]").boundingBox();
+  const searchBox = await page.locator("[data-idea-search-input]").boundingBox();
   const toolbar = await page.locator(".idea-toolbar").boundingBox();
-  if (search === null || toolbar === null) throw new Error("the toolbar is missing");
-  expect(search.width).toBeGreaterThan(toolbar.width * 0.5);
+  if (searchBox === null || toolbar === null) throw new Error("the toolbar is missing");
+  expect(searchBox.width).toBeGreaterThan(toolbar.width * 0.5);
+
+  await firstCard.locator("[data-idea-select]").check();
+  await expect(page.locator("[data-idea-search]")).toBeHidden();
+  await expect(page.locator("[data-idea-bulk-bar]")).toBeVisible();
+  await expect(page.locator(".idea-toolbar [data-idea-bulk-bar]")).toHaveCount(1);
+  await page.locator("[data-idea-bulk-clear]").click();
+  await expect(page.locator("[data-idea-bulk-bar]")).toBeHidden();
+  await expect(page.locator("[data-idea-search]")).toBeVisible();
 });
 
 test("has no label controls (BDD-TM-047)", async ({ page }) => {
