@@ -21,13 +21,21 @@ test("hides the removed filter panel and keeps the new memo button and agreed wo
     "メモを検索（タイトル / 本文）",
   );
 
-  // Keep's single "take a note" card opens the composer and focuses the title.
-  await page.locator("[data-idea-composer-trigger]").click();
-  await expect(page.locator("[data-idea-composer-editor]")).toBeVisible();
-  await expect(page.locator("[data-idea-composer]").getByLabel("メモのタイトル")).toBeFocused();
-  await expect(page.getByPlaceholder("新しいメモのタイトル")).toBeVisible();
-  await expect(page.locator("[data-idea-composer] [data-idea-body-editor]")).toBeVisible();
-  await expect(page.getByText("📋 Ctrl+V で画像を貼り付け")).toBeVisible();
+  // Keep's collapsed composer opens on click and focuses the title.
+  const composer = page.locator("[data-idea-composer]");
+  await expect(composer.locator("[data-idea-composer-trigger]")).toHaveText("メモを入力...");
+  await expect(composer.locator("[data-idea-composer-image-add]").first()).toBeVisible();
+  await composer.locator("[data-idea-composer-trigger]").click();
+  await expect(composer.locator("[data-idea-composer-editor]")).toBeVisible();
+  await expect(composer.getByLabel("メモのタイトル")).toBeFocused();
+  await expect(composer.getByLabel("メモのタイトル")).toHaveAttribute("placeholder", "タイトル");
+  await expect(composer.locator("[data-idea-body-editor]")).toHaveAttribute("data-placeholder", "メモを入力...");
+  await expect(composer.locator("[data-idea-composer-pin]")).toBeVisible();
+  await expect(composer.locator("[data-idea-composer-palette-menu]")).toBeHidden();
+  await expect(composer.locator("[data-idea-composer-save]")).toHaveCount(0);
+  await expect(composer.locator("[data-idea-composer-cancel]")).toHaveCount(0);
+  await expect(composer.locator("[data-idea-composer-close]")).toHaveText("閉じる");
+  await expect(composer.locator("[data-idea-composer-more] summary")).toHaveText("⋯");
 });
 
 test("keeps the removed filter state out of localStorage (BDD-TM-037)", async ({ page }) => {

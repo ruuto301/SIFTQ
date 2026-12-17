@@ -17,8 +17,9 @@ test("creates, pins, searches, and deletes an Ideas note without reloading the p
   await page.locator("[data-idea-composer-trigger]").click();
   await page.locator("[data-idea-composer]").getByLabel("メモのタイトル").fill(title);
   await page.locator("[data-idea-composer]").getByLabel("メモの本文").fill("e2e body");
+  await page.locator("[data-idea-composer-palette]").click();
   await page.locator('[data-idea-composer-color="blue"]').click();
-  await page.locator("[data-idea-composer-save]").click();
+  await page.locator("[data-idea-composer-close]").click();
 
   const card = page.locator(".idea-card").filter({ hasText: title });
   await expect(card).toHaveCount(1);
@@ -91,7 +92,7 @@ test("uses the real note colors in the palette and shows the hover action bar (B
   await page.locator("[data-idea-composer-trigger]").click();
   const title = `Ideas actions ${Date.now()}`;
   await page.locator("[data-idea-composer]").getByLabel("メモのタイトル").fill(title);
-  await page.locator("[data-idea-composer-save]").click();
+  await page.locator("[data-idea-composer-close]").click();
 
   const card = page.locator(".idea-card").filter({ hasText: title });
   await expect(card).toHaveCount(1);
@@ -143,7 +144,7 @@ test("keeps the detail bar minimal and previews a saved link on the card (BDD-TM
   await page.locator("[data-idea-composer-trigger]").click();
   await page.locator("[data-idea-composer]").getByLabel("メモのタイトル").fill(title);
   await page.locator("[data-idea-composer]").getByLabel("メモの本文").fill("https://example.com/article");
-  await page.locator("[data-idea-composer-save]").click();
+  await page.locator("[data-idea-composer-close]").click();
 
   const card = page.locator(".idea-card").filter({ hasText: title });
   await expect(card.locator("[data-idea-preview]")).toContainText("Example post");

@@ -63,13 +63,28 @@ describe("Ideas browser script", () => {
 });
 
 describe("Ideas Keep UX browser script", () => {
-  it("autosaves the composer after 800ms and inserts the card without a reload", () => {
+  it("autosaves the composer after 800ms into one draft and shows the card only when closed (BDD-TM-037)", () => {
     expect(IDEA_SCRIPT).toContain("function ideaComposerScheduleSave(composer)");
     expect(IDEA_SCRIPT).toContain("}, 800)");
-    expect(IDEA_SCRIPT).toContain("function ideaPrependCard(card)");
-    expect(IDEA_SCRIPT).toContain("function ideaCardNode(note, attachments, images)");
+    expect(IDEA_SCRIPT).toContain("function ideaComposerPersist(composer)");
+    expect(IDEA_SCRIPT).toContain("function ideaComposerDiscardDraft(composer)");
+    expect(IDEA_SCRIPT).toContain('"/draft", { method: "DELETE" }');
+    expect(IDEA_SCRIPT).toContain("function ideaComposerFinalizeCard(composer)");
+    expect(IDEA_SCRIPT).toContain("ideaPrependCard(ideaCardNode(note, visibleAttachments))");
     expect(IDEA_SCRIPT).toContain("resetIdeaComposer(composer);");
+    expect(IDEA_SCRIPT).toContain("data-idea-composer-pin");
+    expect(IDEA_SCRIPT).toContain("data-idea-composer-discard");
+    expect(IDEA_SCRIPT).toContain("data-idea-composer-palette");
+    expect(IDEA_SCRIPT).toContain("data-idea-composer-close");
+    expect(IDEA_SCRIPT).not.toContain("data-idea-composer-save");
+    expect(IDEA_SCRIPT).not.toContain("data-idea-composer-cancel");
     expect(IDEA_SCRIPT).not.toContain('window.location.assign("/ideas")');
+
+    const persistBody = IDEA_SCRIPT.slice(
+      IDEA_SCRIPT.indexOf("function ideaComposerPersist(composer)"),
+      IDEA_SCRIPT.indexOf("function ideaComposerFinalizeCard(composer)"),
+    );
+    expect(persistBody).not.toContain("ideaPrependCard");
   });
 
   it("opens the detail dialog from a card click instead of inline editing", () => {

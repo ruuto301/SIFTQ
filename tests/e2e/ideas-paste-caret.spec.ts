@@ -113,7 +113,7 @@ test("inserts a pasted screenshot at the caret of the idea composer body (BDD-TM
   // 貼り付けた画像は添付欄ではなく本文へ入る。
   await expect(composer.locator("[data-idea-composer-image]")).toHaveCount(0);
 
-  await page.locator("[data-idea-composer-save]").click();
+  await page.locator("[data-idea-composer-close]").click();
   await expect(page).toHaveURL(/\/ideas$/);
 
   const card = page.locator(".idea-card").filter({ hasText: title });

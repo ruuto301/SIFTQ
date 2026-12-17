@@ -60,6 +60,8 @@ describe("domain extractor client calls", () => {
       { method: "DELETE", path: "/api/tasks/bulk" },
       { method: "PATCH", path: "/api/tasks/bulk/status" },
     ]);
+    const suffixed = `  ideaApi("/api/ideas/notes/" + encodeURIComponent(id) + "/draft", {\n    method: "DELETE",`;
+    expect(extractClientCalls(suffixed)).toEqual([{ method: "DELETE", path: "/api/ideas/notes/{id}/draft" }]);
   });
 
   it("maps client calls to screens with api ids", () => {

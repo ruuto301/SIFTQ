@@ -63,6 +63,21 @@ describe("styles regression guards", () => {
     expect(link?.[0]).not.toContain("48px");
   });
 
+  it("keeps the Ideas bulk bar in the toolbar and the snackbar at the top (Issue #838)", () => {
+    const bulk = cssBlock(/(?:^|\n)\.idea-bulk-bar \{[^}]*\}/);
+    expect(bulk).toContain("flex: 1 1 auto;");
+    expect(bulk).not.toContain("position: fixed;");
+    expect(bulk).not.toContain("bottom: 16px;");
+
+    const hiddenSearch = cssBlock(/(?:^|\n)\.page--idea\.is-selecting \.idea-search \{[^}]*\}/);
+    expect(hiddenSearch).toContain("display: none;");
+
+    const snackbar = cssBlock(/(?:^|\n)\.idea-snackbar \{[^}]*\}/);
+    expect(snackbar).toContain("position: fixed;");
+    expect(snackbar).toContain("top: 72px;");
+    expect(snackbar).not.toContain("bottom:");
+  });
+
   it("keeps the mobile bulk-action buttons content-sized with a uniform height (Issue #810)", () => {
     const buttons = cssBlock(/(?:^|\n) {2}\.task-bulk-actions \.button \{([^}]*)\}/);
     expect(buttons).toContain("height: 40px;");

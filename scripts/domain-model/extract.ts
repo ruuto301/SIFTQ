@@ -133,20 +133,25 @@ export function routeToApi(route: Route): { id: string; operation: ApiOperation 
   return route.path.startsWith("/api/") ? apiRoute(route.method, route.path) : htmlRoute(route.method, route.path);
 }
 
+function concatenatedSuffix(after: string): string {
+  const expression = after.split(",")[0] ?? "";
+  return [...expression.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((literal) => literal[1] ?? "").join("");
+}
+
+function normalizeApiPath(raw: string, after: string): string {
+  let cleaned = raw;
+  while (cleaned.endsWith("\\")) cleaned = cleaned.slice(0, -1);
+  if (!/^\s*\+/.test(after)) return cleaned;
+  const base = cleaned.endsWith("/") ? `${cleaned}{id}` : cleaned;
+  return base + concatenatedSuffix(after);
+}
+
 function matchApiPaths(line: string): string[] {
   const paths: string[] = [];
-  const re = /"(\/api\/[^"]*)"/g;
-  let match = re.exec(line);
-  while (match !== null) {
+  for (const match of line.matchAll(/"(\/api\/[^"]*)"/g)) {
     const raw = match[1];
-    if (raw !== undefined) {
-      const after = line.slice(match.index + match[0].length);
-      const concatenated = /^\s*\+/.test(after);
-      let cleaned = raw;
-      while (cleaned.endsWith("\\")) cleaned = cleaned.slice(0, -1);
-      paths.push(concatenated && cleaned.endsWith("/") ? `${cleaned}{id}` : cleaned);
-    }
-    match = re.exec(line);
+    if (raw === undefined) continue;
+    paths.push(normalizeApiPath(raw, line.slice(match.index + match[0].length)));
   }
   return paths;
 }

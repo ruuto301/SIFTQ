@@ -8,7 +8,7 @@ async function createNote(page: Page, title: string, body: string) {
   const composer = page.locator("[data-idea-composer]");
   await composer.getByLabel("メモのタイトル").fill(title);
   await composer.getByLabel("メモの本文").fill(body);
-  await page.locator("[data-idea-composer-save]").click();
+  await page.locator("[data-idea-composer-close]").click();
   await expect(page.locator(".idea-card").filter({ hasText: title })).toHaveCount(1);
 }
 

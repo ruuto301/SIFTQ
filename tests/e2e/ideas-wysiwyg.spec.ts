@@ -66,7 +66,7 @@ test("edits the Ideas body without a tab switch and shows images inline (BDD-TM-
   await pasteInto(page, "[data-idea-composer] [data-idea-body-editor]");
   await expect(composerValue).toHaveValue(/pending-/);
 
-  await composer.locator("[data-idea-composer-save]").click();
+  await composer.locator("[data-idea-composer-close]").click();
   const card = page.locator(".idea-card").filter({ hasText: title });
   await expect(card).toHaveCount(1);
   await expect(card.locator(".idea-card__image")).toHaveCount(1);

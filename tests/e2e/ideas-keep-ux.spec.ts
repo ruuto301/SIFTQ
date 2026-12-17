@@ -37,28 +37,30 @@ async function selectCard(card: ReturnType<Page["locator"]>): Promise<void> {
   await card.locator("[data-idea-select]").check();
 }
 
-test("auto-saves a body-only memo after 800ms without reload and keeps the composer open (BDD-TM-037)", async ({ page }) => {
+test("auto-saves a body-only memo after 800ms without showing a card until reload (BDD-TM-037)", async ({ page }) => {
   await gotoIdeas(page);
   await markStay(page);
   await page.locator("[data-idea-composer-trigger]").click();
   const composer = page.locator("[data-idea-composer]");
   const marker = `autosave ${Date.now()}`;
+  const saved = page.waitForResponse(
+    (response) => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/ideas/notes",
+  );
   await composer.getByLabel("メモの本文").fill(marker);
+  expect((await saved).status()).toBe(201);
 
   const card = page.locator(".idea-card").filter({ hasText: marker });
-  await expect(card).toHaveCount(1, { timeout: 5000 });
+  await expect(card).toHaveCount(0);
   await expectStay(page);
   await expect(page).toHaveURL(/\/ideas$/);
   await expect(composer.locator("[data-idea-composer-editor]")).toBeVisible();
-  await expect(composer.getByLabel("メモのタイトル")).toHaveValue("");
-  await expect(composer.locator("[data-idea-composer-body]")).toHaveValue("");
-  await expect(composer.locator("[data-idea-body-editor]")).toHaveText("");
+  await expect(composer.locator("[data-idea-composer-body]")).toHaveValue(marker);
 
   await page.reload();
   await expect(page.locator(".idea-card").filter({ hasText: marker })).toHaveCount(1);
 });
 
-test("saves title-only memos with Ctrl+Enter and the save button without reload (BDD-TM-037)", async ({ page }) => {
+test("saves title-only memos with Ctrl+Enter and the close button without reload (BDD-TM-037)", async ({ page }) => {
   await gotoIdeas(page);
   await markStay(page);
   await page.locator("[data-idea-composer-trigger]").click();
@@ -67,11 +69,13 @@ test("saves title-only memos with Ctrl+Enter and the save button without reload 
   await composer.getByLabel("メモのタイトル").fill(first);
   await composer.getByLabel("メモのタイトル").press("Control+Enter");
   await expect(page.locator(".idea-card").filter({ hasText: first })).toHaveCount(1);
-  await expect(composer.locator("[data-idea-composer-body]")).toHaveValue("");
+  await expect(composer.locator("[data-idea-composer-editor]")).toBeHidden();
+  await expect(page.locator("[data-idea-composer-save]")).toHaveCount(0);
 
+  await page.locator("[data-idea-composer-trigger]").click();
   const second = `button ${Date.now()}`;
   await composer.getByLabel("メモのタイトル").fill(second);
-  await composer.locator("[data-idea-composer-save]").click();
+  await composer.locator("[data-idea-composer-close]").click();
   await expect(page.locator(".idea-card").filter({ hasText: second })).toHaveCount(1);
   await expectStay(page);
 });
@@ -193,7 +197,7 @@ test("fetches and shows a link preview when saving a memo (BDD-TM-054)", async (
   const composer = page.locator("[data-idea-composer]");
   await composer.getByLabel("メモのタイトル").fill(title);
   await composer.getByLabel("メモの本文").fill("https://example.com/article");
-  await composer.locator("[data-idea-composer-save]").click();
+  await composer.locator("[data-idea-composer-close]").click();
 
   const card = page.locator(".idea-card").filter({ hasText: title });
   await expect(card.locator("[data-idea-preview]")).toContainText("Example post");
@@ -220,7 +224,7 @@ test("filters instantly as you type without reload and keeps the query after sav
   const composer = page.locator("[data-idea-composer]");
   const newTitle = `${prefix} beta new`;
   await composer.getByLabel("メモのタイトル").fill(newTitle);
-  await composer.locator("[data-idea-composer-save]").click();
+  await composer.locator("[data-idea-composer-close]").click();
   await expect(page.locator(".idea-card").filter({ hasText: newTitle })).toHaveCount(1);
   expect(new URL(page.url()).searchParams.get("q")).toBe(query);
   await expect(page.locator("[data-idea-search-input]")).toHaveValue(query);
