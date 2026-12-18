@@ -220,19 +220,22 @@ test("does not create an empty draft and discards the saved draft without confir
   await assertClosingEmptyRemovesDraft(page, composer);
 });
 
-async function assertBulkBarInToolbar(page: Page, card: Locator): Promise<void> {
+async function assertBulkBarInTopbar(page: Page, card: Locator): Promise<void> {
   const search = page.locator("[data-idea-search]");
   const bar = page.locator("[data-idea-bulk-bar]");
-  const toolbar = page.locator(".idea-toolbar");
+  const topbar = page.locator(".topbar");
   await expect(search).toBeVisible();
+  await expect(page.locator(".topbar [data-idea-search]")).toHaveCount(1);
   await expect(bar).toBeHidden();
   await card.hover();
   await card.locator("[data-idea-select]").check();
   await expect(search).toBeHidden();
   await expect(bar).toBeVisible();
-  const [toolbarBox, barBox] = await Promise.all([toolbar.boundingBox(), bar.boundingBox()]);
-  if (toolbarBox === null || barBox === null) throw new Error("toolbar or bulk bar is missing");
-  expect(Math.abs(barBox.y - toolbarBox.y)).toBeLessThan(8);
+  await expect(page.locator(".topbar [data-idea-bulk-bar]")).toHaveCount(1);
+  const [topbarBox, barBox] = await Promise.all([topbar.boundingBox(), bar.boundingBox()]);
+  if (topbarBox === null || barBox === null) throw new Error("topbar or bulk bar is missing");
+  expect(barBox.y).toBeGreaterThanOrEqual(topbarBox.y);
+  expect(barBox.y + barBox.height).toBeLessThanOrEqual(topbarBox.y + topbarBox.height + 1);
   await bar.locator("[data-idea-bulk-clear]").click();
   await expect(search).toBeVisible();
   await expect(bar).toBeHidden();
@@ -250,19 +253,17 @@ async function assertSnackbarAtTop(page: Page, card: Locator, height: number): P
   await card.locator("[data-idea-card-trash]").click();
   const snackbar = page.locator("[data-idea-snackbar]");
   await expect(snackbar).toBeVisible();
-  const [topbar, bar, toolbar] = await Promise.all([
+  const [topbar, bar] = await Promise.all([
     boxOf(page.locator(".topbar")),
     boxOf(snackbar),
-    boxOf(page.locator(".idea-toolbar")),
   ]);
   expect(bar.y).toBeGreaterThanOrEqual(topbar.y + topbar.height);
   expect(bar.y).toBeLessThan(height / 2);
-  expect(bar.y + bar.height).toBeLessThanOrEqual(toolbar.y);
   await snackbar.locator("[data-idea-snackbar-undo]").click();
   await expect(card).toHaveCount(1);
 }
 
-test("puts the bulk bar in the toolbar, hides search while selecting, and shows notifications at the top (BDD-TM-045)", async ({ page }) => {
+test("puts the bulk bar in the topbar, hides search while selecting, and shows notifications at the top (BDD-TM-045)", async ({ page }) => {
   await gotoIdeas(page);
   const prefix = `toolbar ${Date.now()}`;
   const title = `${prefix} note`;
@@ -270,7 +271,7 @@ test("puts the bulk bar in the toolbar, hides search while selecting, and shows 
   await page.goto(`/ideas?q=${encodeURIComponent(prefix)}`);
   const card = page.locator(".idea-card").filter({ hasText: title });
   await expect(card).toHaveCount(1);
-  await assertBulkBarInToolbar(page, card);
+  await assertBulkBarInTopbar(page, card);
   await assertSnackbarAtTop(page, card, 960);
 
   await page.setViewportSize({ width: 390, height: 844 });

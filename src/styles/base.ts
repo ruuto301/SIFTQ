@@ -447,6 +447,13 @@ a {
   background: #303030;
 }
 
+@media (width < 60rem) {
+  .topbar {
+    gap: 8px;
+    padding: 12px 16px;
+  }
+}
+
 @media (width < 40rem) {
   .topbar {
     padding: 12px 16px;

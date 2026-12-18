@@ -10,6 +10,37 @@ async function expectNoHorizontalOverflow(page: import("@playwright/test").Page)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 }
 
+async function createIdeasLayoutNote(page: import("@playwright/test").Page) {
+  await page.evaluate(async (title) => {
+    const response = await fetch("/api/ideas/notes", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title, body: "レイアウト確認" }),
+    });
+    if (!response.ok) throw new Error(`create note failed: ${response.status}`);
+  }, `layout ${Date.now()}`);
+}
+
+async function boxOf(page: import("@playwright/test").Page, selector: string) {
+  const bounds = await page.locator(selector).boundingBox();
+  if (bounds === null) throw new Error(`missing element: ${selector}`);
+  return bounds;
+}
+
+async function gotoIdeasAt(page: import("@playwright/test").Page, width: number) {
+  await page.setViewportSize({ width, height: 960 });
+  await page.goto("/ideas");
+  await expect(page.locator("[data-idea-page]")).toHaveAttribute("data-idea-initialized", "true");
+}
+
+function expectSameHorizontalEdges(
+  left: { x: number; width: number },
+  right: { x: number; width: number },
+) {
+  expect(Math.abs(left.x - right.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(left.x + left.width - (right.x + right.width))).toBeLessThanOrEqual(1);
+}
+
 test("keeps the task list and task forms usable at the responsive widths", async ({ page }) => {
   await signIn(page);
 
@@ -75,6 +106,103 @@ test("keeps every screen free of horizontal scrolling across the breakpoints (Is
     await expect(page.getByRole("link", { name: "Sign in with GitHub" })).toBeVisible();
     await expectNoHorizontalOverflow(page);
   }
+});
+
+test("lays out the Ideas search, sidebar, and content column like Keep on desktop (Issue #843)", async ({ page }) => {
+  await signIn(page);
+  await createIdeasLayoutNote(page);
+  await gotoIdeasAt(page, 1440);
+  await expect(page.locator(".topbar [data-idea-search]")).toHaveCount(1);
+  await expect(page.locator(".idea-main [data-idea-search]")).toHaveCount(0);
+  await expect(page.locator(".topbar [data-idea-sidebar-toggle]")).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Ideas", exact: true })).toHaveCount(0);
+
+  const viewport = page.viewportSize();
+  if (viewport === null) throw new Error("the viewport is missing");
+  const topbar = await boxOf(page, ".topbar");
+  const search = await boxOf(page, "[data-idea-search]");
+  const nav = await boxOf(page, ".nav");
+  const sidebar = await boxOf(page, "[data-idea-sidebar]");
+  const content = await boxOf(page, ".idea-content");
+  const composer = await boxOf(page, "[data-idea-composer]");
+  const grid = await boxOf(page, "[data-idea-grid]");
+  expect(search.x).toBeGreaterThanOrEqual(topbar.x);
+  expect(search.y).toBeGreaterThanOrEqual(topbar.y);
+  expect(search.y + search.height).toBeLessThanOrEqual(topbar.y + topbar.height + 1);
+  expect(search.x).toBeLessThan(nav.x);
+  expect(sidebar.x).toBeLessThanOrEqual(1);
+  expect(sidebar.y).toBeGreaterThanOrEqual(topbar.y + topbar.height - 1);
+  expect(sidebar.width).toBeLessThanOrEqual(240);
+  expect(content.width).toBeLessThanOrEqual(1120);
+  const mainLeft = sidebar.x + sidebar.width;
+  expect(content.x).toBeGreaterThanOrEqual(mainLeft);
+  expect(Math.abs((content.x - mainLeft) - (viewport.width - (content.x + content.width)))).toBeLessThanOrEqual(2);
+  expectSameHorizontalEdges(composer, grid);
+});
+
+test("keeps the Ideas layout full width with a topbar drawer on mobile (Issue #843)", async ({ page }) => {
+  await signIn(page);
+  await createIdeasLayoutNote(page);
+  await gotoIdeasAt(page, 390);
+  await expect(page.locator(".topbar [data-idea-search]")).toBeVisible();
+  await expect(page.locator(".topbar [data-idea-sidebar-toggle]")).toBeVisible();
+  const topbar = await boxOf(page, ".topbar");
+  const search = await boxOf(page, "[data-idea-search]");
+  const sidebar = await boxOf(page, "[data-idea-sidebar]");
+  const composer = await boxOf(page, "[data-idea-composer]");
+  const grid = await boxOf(page, "[data-idea-grid]");
+  expect(search.x).toBeGreaterThanOrEqual(topbar.x);
+  expect(search.y).toBeGreaterThanOrEqual(topbar.y);
+  expect(search.y + search.height).toBeLessThanOrEqual(topbar.y + topbar.height + 1);
+  expect(sidebar.x).toBeLessThan(0);
+  expect(composer.x).toBeGreaterThanOrEqual(15);
+  expect(composer.x).toBeLessThanOrEqual(17);
+  expect(390 - (composer.x + composer.width)).toBeGreaterThanOrEqual(15);
+  expect(390 - (composer.x + composer.width)).toBeLessThanOrEqual(17);
+  expectSameHorizontalEdges(composer, grid);
+
+  await page.locator("[data-idea-sidebar-toggle]").click();
+  await expect(page.locator("[data-idea-page]")).toHaveClass(/is-sidebar-open/);
+  await expect.poll(async () => (await page.locator("[data-idea-sidebar]").boundingBox())?.x ?? -1).toBeGreaterThanOrEqual(0);
+  await expect(page.locator("[data-idea-sidebar-backdrop]")).toBeVisible();
+  await page.locator("[data-idea-sidebar-close]").click();
+  await expect(page.locator("[data-idea-sidebar-backdrop]")).toBeHidden();
+  await expect.poll(async () => (await page.locator("[data-idea-sidebar]").boundingBox())?.x ?? 0).toBeLessThan(0);
+});
+
+test("switches the Ideas layout at 60rem and omits its search on Tasks and DS (Issue #843)", async ({ page }) => {
+  await signIn(page);
+  await createIdeasLayoutNote(page);
+  for (const width of [959, 960]) {
+    await gotoIdeasAt(page, width);
+    await expect(page.locator(".topbar [data-idea-search]")).toHaveCount(1);
+    const sidebar = await boxOf(page, "[data-idea-sidebar]");
+    const content = await boxOf(page, ".idea-content");
+    if (width < 960) {
+      await expect(page.locator("[data-idea-sidebar-toggle]")).toBeVisible();
+      expect(sidebar.x).toBeLessThan(0);
+      expect(content.x).toBe(0);
+      expect(content.width).toBe(width);
+    } else {
+      await expect(page.locator("[data-idea-sidebar-toggle]")).toBeHidden();
+      expect(sidebar.x).toBe(0);
+      expect(content.x).toBeGreaterThanOrEqual(sidebar.width);
+      expect(content.width).toBeLessThanOrEqual(1120);
+    }
+    await expectNoHorizontalOverflow(page);
+  }
+
+  for (const width of [320, 390, 640, 959, 960, 1440]) {
+    await gotoIdeasAt(page, width);
+    await expect(page.locator(".topbar [data-idea-search]")).toHaveCount(1);
+    await expectNoHorizontalOverflow(page);
+  }
+
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto("/tasks");
+  await expect(page.locator("[data-idea-search]")).toHaveCount(0);
+  await page.goto("/ds");
+  await expect(page.locator("[data-idea-search]")).toHaveCount(0);
 });
 
 test("keeps the DS memo editor usable inside the viewport on narrow screens (Issue #804)", async ({ page }) => {

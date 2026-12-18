@@ -742,16 +742,6 @@ function IdeaDetailDialog() {
   );
 }
 
-function IdeaHeader() {
-  return (
-    <div class="page-header">
-      <div>
-        <h1 class="page-title">Ideas</h1>
-      </div>
-    </div>
-  );
-}
-
 function IdeaBulkBar({ inTrash }: { readonly inTrash: boolean }) {
   return (
     <div class="idea-bulk-bar" data-idea-bulk-bar hidden role="region" aria-label="選択したメモの一括操作">
@@ -791,6 +781,24 @@ function IdeaBulkBar({ inTrash }: { readonly inTrash: boolean }) {
           </button>
         </>
       )}
+    </div>
+  );
+}
+
+export function IdeaTopbar({ state }: { readonly state: IdeaState }) {
+  return (
+    <div class="topbar-ideas" data-idea-topbar>
+      <button
+        class="idea-topbar__menu"
+        type="button"
+        data-idea-sidebar-toggle
+        aria-label="メニューを開く"
+        aria-expanded="false"
+      >
+        ☰
+      </button>
+      <IdeaSearch state={state} />
+      <IdeaBulkBar inTrash={state.filter === "trash"} />
     </div>
   );
 }
@@ -854,31 +862,19 @@ export function IdeasPage({
 }) {
   return (
     <div class="page page--idea" data-idea-page data-idea-filter={state.filter} data-idea-query={state.query}>
-      <IdeaHeader />
       <div class="idea-layout">
         <IdeaSidebar counts={counts} state={state} />
         <div class="idea-sidebar__backdrop" data-idea-sidebar-backdrop hidden />
         <section class="idea-main">
-          <div class="idea-toolbar">
-            <button
-              class="idea-toolbar__menu"
-              type="button"
-              data-idea-sidebar-toggle
-              aria-label="メニューを開く"
-              aria-expanded="false"
-            >
-              ☰
-            </button>
-            <IdeaSearch state={state} />
-            <IdeaBulkBar inTrash={state.filter === "trash"} />
+          <div class="idea-content">
+            {state.filter === "trash" ? (
+              <p class="idea-trash-notice" data-idea-trash-notice>
+                ゴミ箱のメモは30日後に自動削除されます。
+              </p>
+            ) : null}
+            <IdeaComposer />
+            <IdeaGrid notes={notes} images={images} attachments={attachments} inTrash={state.filter === "trash"} />
           </div>
-          {state.filter === "trash" ? (
-            <p class="idea-trash-notice" data-idea-trash-notice>
-              ゴミ箱のメモは30日後に自動削除されます。
-            </p>
-          ) : null}
-          <IdeaComposer />
-          <IdeaGrid notes={notes} images={images} attachments={attachments} inTrash={state.filter === "trash"} />
         </section>
       </div>
       <IdeaSnackbar />

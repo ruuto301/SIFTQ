@@ -1,7 +1,28 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 import { SCREENS, htmlPageIds, pageEntities, screenByFile } from "../src/screens";
+import app from "../src/index";
+import { SESSION_COOKIE_NAME, createSession } from "../src/auth";
 import { parseRoutes } from "../scripts/domain-model/extract";
+
+async function previewHtml(path: string): Promise<string> {
+  const secret = "screens-test-session-secret";
+  const session = await createSession(secret, Date.now() + 60_000);
+  const response = await app.request(
+    path,
+    { headers: { Cookie: `${SESSION_COOKIE_NAME}=${session}` } },
+    { PREVIEW_MODE: "true", SESSION_SECRET: secret },
+  );
+  return response.text();
+}
+
+function topbarHtml(html: string): string {
+  return html.slice(html.indexOf("<header"), html.indexOf("</header>"));
+}
+
+function mainHtml(html: string): string {
+  return html.slice(html.indexOf("<main"));
+}
 
 function registeredPaths(): Set<string> {
   const dir = new URL("../src/routes/", import.meta.url);
@@ -30,6 +51,18 @@ describe("screen registry", () => {
       "ds-scripts.ts": ["P10"],
       "idea-scripts.ts": ["P14"],
     });
+  });
+
+  it("renders the Ideas search in the topbar only for the Ideas screen", async () => {
+    const ideas = await previewHtml("/ideas");
+    const tasks = await previewHtml("/tasks");
+    const ds = await previewHtml("/ds");
+
+    expect(topbarHtml(ideas)).toContain("data-idea-search");
+    expect(mainHtml(ideas)).not.toContain("data-idea-search");
+    expect(ideas).not.toContain('class="page-title">Ideas');
+    expect(tasks).not.toContain("data-idea-search");
+    expect(ds).not.toContain("data-idea-search");
   });
 
   it("derives html page ids and entities from the registry", () => {

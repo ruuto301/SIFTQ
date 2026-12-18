@@ -9,8 +9,9 @@ import type { ActiveKey } from "../screens";
 const STYLE_ASSETS = CLIENT_ASSETS.filter((asset) => asset.kind === "style");
 const SCRIPT_ASSETS = CLIENT_ASSETS.filter((asset) => asset.kind === "script");
 
-export const Layout: FC<{ active: ActiveKey; children?: JSX.Element }> = ({
+export const Layout: FC<{ active: ActiveKey; topbar?: JSX.Element; children?: JSX.Element }> = ({
   active,
+  topbar,
   children,
 }) => (
   <html lang="ja">
@@ -27,6 +28,7 @@ export const Layout: FC<{ active: ActiveKey; children?: JSX.Element }> = ({
     <body>
       <header class="topbar">
         <a class="brand" href="/ideas">{BRAND_NAME}</a>
+        {topbar}
         <nav class="nav" aria-label="Primary">
           {NAV_SCREENS.map((screen) => (
             <a class={active === screen.activeKey ? "active" : undefined} href={screen.path} key={screen.path}>

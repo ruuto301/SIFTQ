@@ -25,6 +25,14 @@ describe("client asset registry", () => {
     }
   });
 
+  it("keeps the Ideas topbar and content layout in the hashed stylesheet", () => {
+    const stylesheet = CLIENT_ASSETS.find((asset) => asset.path === "/styles.css");
+    expect(stylesheet?.body).toContain(".topbar-ideas");
+    expect(stylesheet?.body).toContain(".idea-content");
+    expect(stylesheet?.body).toContain("max-width: 1120px;");
+    expect(stylesheet?.body).toContain("grid-template-columns: 220px minmax(0, 1fr);");
+  });
+
   it("puts a content hash in every asset URL", () => {
     for (const asset of CLIENT_ASSETS) {
       expect(asset.hashedPath, asset.path).toMatch(/\.[0-9a-f]{16}\.[^.]+$/);

@@ -11,7 +11,8 @@ async function openDetail(page: Page, title: string) {
 test("creates, pins, searches, and deletes an Ideas note without reloading the page", async ({ page }) => {
   await signIn(page);
   await page.goto("/ideas");
-  await expect(page.getByRole("heading", { name: "Ideas", exact: true })).toBeVisible();
+  await expect(page.locator(".topbar [data-idea-search]")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ideas", exact: true })).toHaveCount(0);
 
   const title = `Ideas e2e ${Date.now()}`;
   await page.locator("[data-idea-composer-trigger]").click();

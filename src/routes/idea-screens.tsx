@@ -1,7 +1,7 @@
 import type { Context, Hono } from "hono";
 import type { JSX } from "hono/jsx/jsx-runtime";
 import { Layout } from "../components/Layout";
-import { IdeasPage } from "../views/IdeasPage";
+import { IdeaTopbar, IdeasPage } from "../views/IdeasPage";
 import type { IdeaState } from "../views/IdeasPage";
 import { isIdeaFilter } from "../idea";
 import { ideaAttachmentsOutsideBody } from "../idea-attachment";
@@ -13,10 +13,14 @@ const OWNER_ID = "local";
 
 type Repository = (c: Context<AppEnv>) => IdeaRepository;
 
-function renderIdeaPage(c: Context<AppEnv>, content: JSX.Element) {
+function renderIdeaPage(c: Context<AppEnv>, state: IdeaState, content: JSX.Element) {
   if (c.req.header("HX-Request")) return c.html(content);
   c.header("cache-control", "private, no-store");
-  return c.html(<Layout active="ideas">{content}</Layout>);
+  return c.html(
+    <Layout active="ideas" topbar={<IdeaTopbar state={state} />}>
+      {content}
+    </Layout>,
+  );
 }
 
 /** `all` stays accepted as the legacy alias of the default notes view. */
@@ -74,6 +78,7 @@ export function registerIdeaScreenRoutes(app: Hono<AppEnv>, repository: Reposito
     );
     return renderIdeaPage(
       c,
+      state,
       <IdeasPage
         notes={notes}
         counts={counts.value}

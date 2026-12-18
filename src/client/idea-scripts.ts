@@ -1129,7 +1129,7 @@ function ideaCardMatchesView(card) {
 function ideaEnsureGrid() {
   var grid = document.querySelector("[data-idea-grid]");
   if (grid) return grid;
-  var main = document.querySelector(".idea-main");
+  var main = document.querySelector(".idea-content") || document.querySelector(".idea-main");
   grid = document.createElement("div");
   grid.className = "idea-grid";
   grid.setAttribute("data-idea-grid", "");
@@ -1474,7 +1474,7 @@ function ideaPositionSnackbar(bar) {
   var topbar = document.querySelector(".topbar");
   var top = topbar ? Math.max(8, Math.round(topbar.getBoundingClientRect().bottom + 4)) : 8;
   bar.style.top = top + "px";
-  var targets = [document.querySelector("[data-idea-bulk-bar]"), document.querySelector(".idea-toolbar")];
+  var targets = [document.querySelector("[data-idea-bulk-bar]")];
   targets.forEach(function (target) {
     if (!target || target.hidden) return;
     var rect = target.getBoundingClientRect();
@@ -1721,7 +1721,7 @@ function ideaSetSidebarOpen(open) {
   var page = ideaPage();
   if (!page) return;
   page.classList.toggle("is-sidebar-open", open);
-  var toggle = page.querySelector("[data-idea-sidebar-toggle]");
+  var toggle = document.querySelector("[data-idea-sidebar-toggle]");
   if (toggle) toggle.setAttribute("aria-expanded", open ? "true" : "false");
   var sidebar = page.querySelector("[data-idea-sidebar]");
   if (sidebar) sidebar.classList.toggle("is-open", open);
@@ -1738,10 +1738,12 @@ function ideaSelectedCards() {
 function ideaSelectionRefresh() {
   var selected = ideaSelectedCards();
   var page = ideaPage();
-  if (page) page.classList.toggle("is-selecting", selected.length > 0);
+  var selecting = selected.length > 0;
+  if (page) page.classList.toggle("is-selecting", selecting);
+  document.body.classList.toggle("is-idea-selecting", selecting);
   var bar = document.querySelector("[data-idea-bulk-bar]");
   if (!bar) return;
-  bar.hidden = selected.length === 0;
+  bar.hidden = !selecting;
   var count = bar.querySelector("[data-idea-bulk-count]");
   if (count) count.textContent = selected.length + " 件選択";
 }
@@ -1776,6 +1778,24 @@ function ideaSearchApply(page, form) {
     ideaSwapResults(page, html);
   }).catch(function () {});
 }
+function ideaSyncSearchClear(form, query) {
+  var clear = form.querySelector("[data-idea-search-clear]");
+  if ((query || "").trim() === "") {
+    if (clear) clear.remove();
+    return;
+  }
+  if (!clear) {
+    clear = document.createElement("a");
+    clear.className = "idea-search__clear";
+    clear.setAttribute("aria-label", "検索を解除");
+    clear.setAttribute("data-idea-search-clear", "");
+    clear.textContent = "×";
+    form.appendChild(clear);
+  }
+  var filter = form.querySelector('input[name="filter"]');
+  var value = filter ? filter.value : "notes";
+  clear.setAttribute("href", "/ideas?filter=" + encodeURIComponent(value));
+}
 function ideaSwapResults(page, html) {
   var temp = document.createElement("div");
   temp.innerHTML = html;
@@ -1792,7 +1812,8 @@ function ideaSwapResults(page, html) {
   var currentEmpty = page.querySelector("[data-idea-empty]");
   if (currentEmpty) currentEmpty.remove();
   var nextEmpty = next.querySelector("[data-idea-empty]");
-  if (nextEmpty && currentGrid) currentGrid.parentNode.insertBefore(nextEmpty, currentGrid.nextSibling);
+  var grid = page.querySelector("[data-idea-grid]");
+  if (nextEmpty && grid && grid.parentNode) grid.parentNode.insertBefore(nextEmpty, grid.nextSibling);
   var currentFilters = page.querySelector(".idea-filters");
   var nextFilters = next.querySelector(".idea-filters");
   if (currentFilters && nextFilters) currentFilters.replaceWith(nextFilters);
@@ -1801,16 +1822,10 @@ function ideaSwapResults(page, html) {
     ideaCountValue("notes", -1);
     ideaCountValue(draftPinned ? "pinned" : "unpinned", -1);
   }
-  var form = page.querySelector("[data-idea-search]");
-  var nextForm = next.querySelector("[data-idea-search]");
-  if (form && nextForm) {
-    var clear = form.querySelector("[data-idea-search-clear]");
-    if (clear) clear.remove();
-    var nextClear = nextForm.querySelector("[data-idea-search-clear]");
-    var input = form.querySelector("[data-idea-search-input]");
-    if (nextClear && input) form.appendChild(nextClear);
-  }
-  page.setAttribute("data-idea-query", next.getAttribute("data-idea-query") || "");
+  var nextQuery = next.getAttribute("data-idea-query") || "";
+  var form = document.querySelector("[data-idea-search]");
+  if (form) ideaSyncSearchClear(form, nextQuery);
+  page.setAttribute("data-idea-query", nextQuery);
   initializeIdeaAttachmentDrops(page);
   ideaUpdateEmptyState();
   ideaLayoutMasonry();
@@ -1824,7 +1839,7 @@ function ideaSearchCancelTimer(page) {
   }
 }
 function initializeIdeaSearch(page) {
-  var form = page.querySelector("[data-idea-search]");
+  var form = document.querySelector("[data-idea-search]");
   if (!form || form.getAttribute("data-idea-search-ready") === "true") return;
   form.setAttribute("data-idea-search-ready", "true");
   var input = form.querySelector("[data-idea-search-input]");
@@ -1866,7 +1881,7 @@ function initializeIdeaSearch(page) {
     clearTimer();
     ideaSearchApply(page, form);
   });
-  page.addEventListener("click", function (event) {
+  form.addEventListener("click", function (event) {
     var target = event.target;
     if (!target || !target.closest) return;
     var clear = target.closest("[data-idea-search-clear]");
@@ -1941,7 +1956,7 @@ function initializeIdeaKeyboard(page) {
     if (target && target.closest && target.closest("input, textarea, select, [data-description-editor]")) return;
     if (event.key === "/") {
       event.preventDefault();
-      var input = current.querySelector("[data-idea-search-input]");
+      var input = document.querySelector("[data-idea-search-input]");
       if (input) {
         input.focus();
         if (typeof input.select === "function") input.select();
@@ -1974,13 +1989,14 @@ function ideaApplyBulkNotes(cards, notes) {
     ideaCardSyncAttrs(card, note);
   });
 }
-function initializeIdeaActions(page) {
-  page.addEventListener("click", function (event) {
+function initializeIdeaActions() {
+  if (document.__ideaActionsReady === true) return;
+  document.__ideaActionsReady = true;
+  document.addEventListener("click", function (event) {
     var target = event.target;
     if (!target || !target.closest) return;
     var card = target.closest("[data-idea-id]");
     if (card && card.__ideaLongPress) return;
-    if (target.closest("[data-idea-sidebar-toggle]")) { event.preventDefault(); ideaSetSidebarOpen(true); return; }
     if (target.closest("[data-idea-sidebar-close]") || target.closest("[data-idea-sidebar-backdrop]")) {
       event.preventDefault();
       ideaSetSidebarOpen(false);
@@ -2728,13 +2744,25 @@ function initializeIdeaSideOpen(page) {
     ideaDetailOpen(card);
   });
 }
+function initializeIdeaSidebarToggle() {
+  if (document.__ideaSidebarToggleReady === true) return;
+  document.__ideaSidebarToggleReady = true;
+  document.addEventListener("click", function (event) {
+    var target = event.target;
+    if (!target || !target.closest) return;
+    if (!target.closest("[data-idea-sidebar-toggle]")) return;
+    event.preventDefault();
+    ideaSetSidebarOpen(true);
+  });
+}
 function initializeIdea() {
   var page = ideaPage();
   if (!page || page.getAttribute("data-idea-initialized") === "true") return;
   page.setAttribute("data-idea-initialized", "true");
   initializeIdeaComposer(page);
   initializeIdeaSideNew(page);
-  initializeIdeaActions(page);
+  initializeIdeaSidebarToggle();
+  initializeIdeaActions();
   initializeIdeaSelection(page);
   initializeIdeaSearch(page);
   initializeIdeaKeyboard(page);

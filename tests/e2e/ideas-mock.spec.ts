@@ -51,17 +51,27 @@ test("keeps the removed filter state out of localStorage (BDD-TM-037)", async ({
 
 test("clears the search from the × control (BDD-TM-037)", async ({ page }) => {
   await signIn(page);
-  await page.goto("/ideas?q=zzz");
+  await page.goto("/ideas?filter=pinned&q=zzz");
+  const search = page.locator(".topbar [data-idea-search]");
+  const input = search.locator("[data-idea-search-input]");
+  const clear = search.locator("[data-idea-search-clear]");
 
-  await page.locator("[data-idea-search-clear]").click();
+  await expect(clear).toHaveCount(1);
+  await clear.click();
   await expect(page).not.toHaveURL(/[?&]q=/);
-  await expect(page.locator("[data-idea-search-input]")).toHaveAttribute(
-    "placeholder",
-    "メモを検索（タイトル / 本文）",
-  );
+  await expect(page).toHaveURL(/filter=pinned/);
+  await expect(clear).toHaveCount(0);
+  await expect(input).toHaveAttribute("placeholder", "メモを検索（タイトル / 本文）");
+
+  await input.fill("instant query");
+  await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe("instant query");
+  await expect(clear).toHaveCount(1);
+  await clear.click();
+  await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBeNull();
+  await expect(clear).toHaveCount(0);
 });
 
-test("supports bulk selection and a full-width search (BDD-TM-045)", async ({ page }) => {
+test("supports bulk selection with the search in the topbar (BDD-TM-045)", async ({ page }) => {
   await signIn(page);
   await page.evaluate(async () => {
     await fetch("/api/ideas/notes", {
@@ -77,11 +87,15 @@ test("supports bulk selection and a full-width search (BDD-TM-045)", async ({ pa
   await expect(firstCard.locator("[data-idea-select]")).toBeVisible();
   await expect(page.locator("[data-idea-bulk-bar]")).toBeHidden();
 
-  // The search pill takes the toolbar width, so the box is much wider than its old 200px.
-  const search = await page.locator("[data-idea-search-input]").boundingBox();
-  const toolbar = await page.locator(".idea-toolbar").boundingBox();
-  if (search === null || toolbar === null) throw new Error("the toolbar is missing");
-  expect(search.width).toBeGreaterThan(toolbar.width * 0.5);
+  await expect(page.locator(".topbar [data-idea-search]")).toHaveCount(1);
+  await expect(page.locator(".idea-main [data-idea-search]")).toHaveCount(0);
+  const search = await page.locator(".topbar [data-idea-search-input]").boundingBox();
+  const topbar = await page.locator(".topbar").boundingBox();
+  if (search === null || topbar === null) throw new Error("the topbar search is missing");
+  expect(search.width).toBeGreaterThan(150);
+  expect(search.x).toBeGreaterThanOrEqual(topbar.x);
+  expect(search.y).toBeGreaterThanOrEqual(topbar.y);
+  expect(search.y + search.height).toBeLessThanOrEqual(topbar.y + topbar.height);
 });
 
 test("has no label controls (BDD-TM-047)", async ({ page }) => {
@@ -114,9 +128,12 @@ test("caps the content width and uses masonry columns (BDD-TM-050)", async ({ pa
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto(`/ideas?q=${encodeURIComponent(prefix)}`);
 
+  const contentBox = await page.locator(".idea-content").boundingBox();
+  if (contentBox === null) throw new Error("the content column is missing");
+  expect(contentBox.width).toBeLessThanOrEqual(1120);
   const pageBox = await page.locator(".page--idea").boundingBox();
   if (pageBox === null) throw new Error("the page is missing");
-  expect(pageBox.width).toBeLessThanOrEqual(1400);
+  expect(pageBox.width).toBeGreaterThan(1400);
 
   const columnsAt = async (width: number) => {
     await page.setViewportSize({ width, height: 1080 });
