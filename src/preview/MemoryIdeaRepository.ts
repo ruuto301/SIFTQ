@@ -30,11 +30,14 @@ export function createMemoryIdeaRepository(
     purge: (ids, owner_id) => purgeNotes(notes, trash, images, attachments, ids, owner_id),
     listExpiredTrash: (owner_id, cutoff) => listExpiredTrash(trash, owner_id, cutoff),
     listImages: (note_id, owner_id) => listImages(images, note_id, owner_id),
+    listImagesByNoteIds: (note_ids, owner_id) => listImagesByNoteIds(images, note_ids, owner_id),
     referencesImage: (image_id, owner_id) => referencesImage(notes, trash, images, image_id, owner_id),
     insertImage: (link) => insertImage(images, link),
     removeImage: (id, owner_id) => removeImage(images, id, owner_id),
     countImages: (note_id, owner_id) => countImages(images, note_id, owner_id),
     listAttachments: (note_id, owner_id) => listAttachments(attachments, note_id, owner_id),
+    listAttachmentsByNoteIds: (note_ids, owner_id) =>
+      listAttachmentsByNoteIds(attachments, note_ids, owner_id),
     insertAttachment: (attachment) => insertAttachment(attachments, attachment),
     removeAttachment: (id, owner_id) => removeAttachment(attachments, id, owner_id),
     countAttachments: (note_id, owner_id) => countAttachments(attachments, note_id, owner_id),
@@ -212,6 +215,36 @@ async function listImages(
   return ok(ownedImages(images, note_id, owner_id));
 }
 
+type OrderedNoteItem = { id: string; owner_id: string; note_id: string; position: number };
+
+function compareNoteItems(left: OrderedNoteItem, right: OrderedNoteItem): number {
+  return (
+    left.note_id.localeCompare(right.note_id) ||
+    left.position - right.position ||
+    left.id.localeCompare(right.id)
+  );
+}
+
+function itemsByNoteIds<T extends OrderedNoteItem>(
+  items: Map<string, T>,
+  note_ids: readonly string[],
+  owner_id: string,
+  include: (item: T) => boolean = () => true,
+): T[] {
+  const ids = new Set(note_ids);
+  return [...items.values()]
+    .filter((item) => item.owner_id === owner_id && ids.has(item.note_id) && include(item))
+    .sort(compareNoteItems);
+}
+
+async function listImagesByNoteIds(
+  images: Map<string, IdeaImage>,
+  note_ids: readonly string[],
+  owner_id: string,
+): Promise<Result<IdeaImage[], IdeaRepositoryError>> {
+  return ok(itemsByNoteIds(images, note_ids, owner_id));
+}
+
 async function referencesImage(
   notes: Map<string, IdeaNote>,
   trash: Map<string, IdeaNote>,
@@ -272,6 +305,21 @@ async function listAttachments(
   owner_id: string,
 ): Promise<Result<IdeaAttachment[], IdeaRepositoryError>> {
   return ok(ownedAttachments(attachments, note_id, owner_id));
+}
+
+async function listAttachmentsByNoteIds(
+  attachments: Map<string, IdeaAttachment>,
+  note_ids: readonly string[],
+  owner_id: string,
+): Promise<Result<IdeaAttachment[], IdeaRepositoryError>> {
+  return ok(
+    itemsByNoteIds(
+      attachments,
+      note_ids,
+      owner_id,
+      (attachment) => attachment.deleted_at === null,
+    ),
+  );
 }
 
 async function insertAttachment(

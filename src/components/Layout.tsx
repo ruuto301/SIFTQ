@@ -6,8 +6,6 @@ import { CLIENT_ASSETS } from "../client/scripts";
 import { NAV_SCREENS } from "../screens";
 import type { ActiveKey } from "../screens";
 
-const HTMX_SCRIPT = "https://cdn.jsdelivr.net/npm/htmx.org@2.0.4/dist/htmx.min.js";
-
 const STYLE_ASSETS = CLIENT_ASSETS.filter((asset) => asset.kind === "style");
 const SCRIPT_ASSETS = CLIENT_ASSETS.filter((asset) => asset.kind === "script");
 
@@ -19,11 +17,10 @@ export const Layout: FC<{ active: ActiveKey; children?: JSX.Element }> = ({
     <head>
       <DocumentHead>
         {STYLE_ASSETS.map((asset) => (
-          <link rel="stylesheet" href={asset.path} key={asset.path} />
+          <link rel="stylesheet" href={asset.hashedPath} key={asset.hashedPath} />
         ))}
-        <script src={HTMX_SCRIPT} defer></script>
         {SCRIPT_ASSETS.filter((asset) => asset.path !== "/ds.js" || active === "ds").map((asset) => (
-          <script src={asset.path} defer key={asset.path}></script>
+          <script src={asset.hashedPath} defer key={asset.hashedPath}></script>
         ))}
       </DocumentHead>
     </head>

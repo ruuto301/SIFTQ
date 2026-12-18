@@ -29,6 +29,8 @@ const IDEA_ATTACHMENT_COLUMNS =
 const IDEA_ATTACHMENT_SELECT = `SELECT ${IDEA_ATTACHMENT_COLUMNS} FROM idea_attachments`;
 /** 一覧系クエリの共通上限。 */
 const IDEA_ROW_LIMIT = 50;
+// 一覧の最大200件 × メモあたりの画像/添付上限10件。上限変更時はここも合わせる。
+const IDEA_BATCH_ROW_LIMIT = 2000;
 const IDEA_BULK_LIMIT = 50;
 const IDEA_TRASH_PURGE_LIMIT = 200;
 
@@ -142,11 +144,13 @@ export function createD1IdeaRepository(db: D1Database): IdeaRepository {
     purge: (ids, owner_id) => purgeNotes(db, ids, owner_id),
     listExpiredTrash: (owner_id, cutoff) => listExpiredTrash(db, owner_id, cutoff),
     listImages: (note_id, owner_id) => listImages(db, note_id, owner_id),
+    listImagesByNoteIds: (note_ids, owner_id) => listImagesByNoteIds(db, note_ids, owner_id),
     referencesImage: (image_id, owner_id) => referencesImage(db, image_id, owner_id),
     insertImage: (link) => insertImage(db, link),
     removeImage: (id, owner_id) => runMutationNotFound(db, "DELETE FROM idea_images WHERE id = ? AND owner_id = ?", [id, owner_id]),
     countImages: (note_id, owner_id) => countOwnedRows(db, "idea_images", "", note_id, owner_id),
     listAttachments: (note_id, owner_id) => listAttachments(db, note_id, owner_id),
+    listAttachmentsByNoteIds: (note_ids, owner_id) => listAttachmentsByNoteIds(db, note_ids, owner_id),
     insertAttachment: (attachment) => insertAttachment(db, attachment),
     removeAttachment: (id, owner_id) =>
       runMutationNotFound(db, "UPDATE idea_attachments SET deleted_at = ? WHERE id = ? AND owner_id = ? AND deleted_at IS NULL", [
@@ -217,16 +221,13 @@ async function countNotes(db: D1Database, owner_id: string): Promise<Result<Idea
       `SELECT
         COALESCE(SUM(CASE WHEN archived_at IS NULL THEN 1 ELSE 0 END), 0) AS notes,
         COALESCE(SUM(CASE WHEN archived_at IS NULL AND pinned = 1 THEN 1 ELSE 0 END), 0) AS pinned,
-        COALESCE(SUM(CASE WHEN archived_at IS NULL AND pinned = 0 THEN 1 ELSE 0 END), 0) AS unpinned
+        COALESCE(SUM(CASE WHEN archived_at IS NULL AND pinned = 0 THEN 1 ELSE 0 END), 0) AS unpinned,
+        COALESCE((SELECT COUNT(*) FROM ideas_trash WHERE owner_id = ?), 0) AS trash
       FROM ideas WHERE owner_id = ?`,
     )
-    .bind(owner_id)
+    .bind(owner_id, owner_id)
     .first<Record<string, unknown>>();
-  const trashRow = await db
-    .prepare("SELECT COUNT(*) AS trash FROM ideas_trash WHERE owner_id = ?")
-    .bind(owner_id)
-    .first<Record<string, unknown>>();
-  return ok(toIdeaNoteCounts({ ...row, ...trashRow }));
+  return ok(toIdeaNoteCounts(row));
 }
 
 async function findNoteBySelect(
@@ -476,6 +477,21 @@ async function listImages(
   return ok(rows.map(toIdeaImage).filter((link): link is IdeaImage => link !== undefined));
 }
 
+async function listImagesByNoteIds(
+  db: D1Database,
+  note_ids: readonly string[],
+  owner_id: string,
+): Promise<Result<IdeaImage[], IdeaRepositoryError>> {
+  if (note_ids.length === 0) return ok([]);
+  const result = await db
+    .prepare(
+      `${IDEA_IMAGE_SELECT} WHERE owner_id = ? AND note_id IN (SELECT value FROM json_each(?)) ORDER BY note_id ASC, position ASC, id ASC LIMIT ${IDEA_BATCH_ROW_LIMIT}`,
+    )
+    .bind(owner_id, JSON.stringify(note_ids))
+    .all<Record<string, unknown>>();
+  return ok(result.results.map(toIdeaImage).filter((link): link is IdeaImage => link !== undefined));
+}
+
 async function referencesImage(
   db: D1Database,
   image_id: string,
@@ -516,6 +532,25 @@ async function listAttachments(
     owner_id,
   );
   return ok(rows.map(toIdeaAttachment).filter((attachment): attachment is IdeaAttachment => attachment !== undefined));
+}
+
+async function listAttachmentsByNoteIds(
+  db: D1Database,
+  note_ids: readonly string[],
+  owner_id: string,
+): Promise<Result<IdeaAttachment[], IdeaRepositoryError>> {
+  if (note_ids.length === 0) return ok([]);
+  const result = await db
+    .prepare(
+      `${IDEA_ATTACHMENT_SELECT} WHERE owner_id = ? AND note_id IN (SELECT value FROM json_each(?)) AND deleted_at IS NULL ORDER BY note_id ASC, position ASC, id ASC LIMIT ${IDEA_BATCH_ROW_LIMIT}`,
+    )
+    .bind(owner_id, JSON.stringify(note_ids))
+    .all<Record<string, unknown>>();
+  return ok(
+    result.results
+      .map(toIdeaAttachment)
+      .filter((attachment): attachment is IdeaAttachment => attachment !== undefined),
+  );
 }
 
 async function insertAttachment(

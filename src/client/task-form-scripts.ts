@@ -200,6 +200,8 @@ export const DESCRIPTION_EDITOR_SCRIPT = [
   "      image.setAttribute(\"data-token\", match[0]);",
   "      image.src = match[0];",
   "      image.alt = \"\";",
+  "      image.loading = \"lazy\";",
+  "      image.decoding = \"async\";",
   "      fragment.appendChild(image);",
   "      cursor = match.index + match[0].length;",
   "    }",

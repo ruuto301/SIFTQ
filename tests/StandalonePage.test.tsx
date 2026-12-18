@@ -1,6 +1,7 @@
 import { renderToString } from "hono/jsx/dom/server";
 import { describe, expect, it } from "vite-plus/test";
 import { LoginCard, StandalonePage } from "../src/components/StandalonePage";
+import { clientAssetHref } from "../src/client/scripts";
 
 describe("StandalonePage", () => {
   it("renders the shared document head", () => {
@@ -12,7 +13,7 @@ describe("StandalonePage", () => {
 
     expect(html).toContain('<html lang="ja">');
     expect(html).toContain('rel="icon"');
-    expect(html).toContain('href="/styles.css"');
+    expect(html).toContain(`href="${clientAssetHref("/styles.css")}"`);
   });
 
   it("renders its children inside the body", () => {

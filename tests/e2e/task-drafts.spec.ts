@@ -1,5 +1,5 @@
 import { signIn, descriptionEditor, hasDraft, getTaskDraftKey, expectDraftSaved, expectDraftNotSaved, waitForPageSettle, disableLocalStorage, createTask, expectTaskVisibleInList, openTaskFromList, showDescriptionEditor } from "./task-helpers";
-import { authStatePath, e2eBaseUrl, expect, installHtmxRoute, test } from "./fixtures";
+import { authStatePath, e2eBaseUrl, expect, test } from "./fixtures";
 
 test("creates a task and sees it in the list", async ({ page }) => {
   const taskTitle = `E2E task ${Date.now()}`;
@@ -108,8 +108,6 @@ test("clears only the current browser profile drafts on logout", async ({ browse
   const otherContext = await browser.newContext({ baseURL: e2eBaseUrl });
   const currentPage = await currentContext.newPage();
   const otherPage = await otherContext.newPage();
-  await installHtmxRoute(currentContext);
-  await installHtmxRoute(otherContext);
   const draftKeys = ["siftq.task-draft:new", "siftq.task-draft:task-from-another-device"];
   const draftValue = JSON.stringify({ title: "draft", description: "draft", updatedAt: Date.now() });
 

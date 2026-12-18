@@ -380,7 +380,13 @@ function IdeaCardImage({ image }: { readonly image: IdeaImage | undefined }) {
   if (image === undefined) return null;
   return (
     <div class="idea-card__image-wrap">
-      <img class="idea-card__image" src={`/api/images/${encodeURIComponent(image.image_id)}`} alt="" loading="lazy" />
+      <img
+        class="idea-card__image"
+        src={`/api/images/${encodeURIComponent(image.image_id)}`}
+        alt=""
+        loading="lazy"
+        decoding="async"
+      />
       <button class="idea-card__image-remove" type="button" data-idea-image-remove={image.id} aria-label="画像を削除">
         ×
       </button>
@@ -405,6 +411,7 @@ function IdeaAttachmentChip({ attachment }: { readonly attachment: IdeaAttachmen
           src={`/api/attachments/${encodeURIComponent(attachment.id)}`}
           alt=""
           loading="lazy"
+          decoding="async"
         />
       ) : (
         <span class="idea-attachment__icon" aria-hidden="true">

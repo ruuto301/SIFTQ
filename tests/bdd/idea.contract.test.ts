@@ -9,6 +9,7 @@ import { IDEA_MAX_IMAGES, createIdeaNote, isIdeaNote } from "../../src/idea";
 import type { IdeaNote } from "../../src/idea";
 import type { IdeaRepository } from "../../src/repository/idea-repository";
 import type { ImageRepository } from "../../src/repository/image-repository";
+import { clientAssetHref } from "../../src/client/scripts";
 
 const SECRET = "idea-contract-secret";
 
@@ -229,7 +230,7 @@ describe("Ideas page", () => {
     expect(body).toContain('data-idea-count="unpinned"');
     expect(body).toContain('data-idea-count="trash"');
     expect(body).not.toContain('data-idea-count="archived"');
-    expect(body).toContain('src="/idea.js"');
+    expect(body).toContain(`src="${clientAssetHref("/idea.js")}"`);
     expect(body).toContain(">Ideas<");
   });
 
@@ -283,6 +284,8 @@ describe("Ideas note images API", () => {
     expect(rendered).toContain("idea-card__image");
     expect(rendered).toContain(`/api/images/${image.id}`);
     expect(rendered).toContain(`data-idea-image-remove="${link.id}"`);
+    expect(rendered).toContain('loading="lazy"');
+    expect(rendered).toContain('decoding="async"');
 
     expect((await request(`/api/ideas/images/${link.id}`, { method: "DELETE" })).status).toBe(204);
     const afterRemoval = await (await request("/ideas")).text();
