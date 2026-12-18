@@ -41,6 +41,14 @@ function expectSameHorizontalEdges(
   expect(Math.abs(left.x + left.width - (right.x + right.width))).toBeLessThanOrEqual(1);
 }
 
+function rectsOverlap(
+  left: { x: number; y: number; width: number; height: number },
+  right: { x: number; y: number; width: number; height: number },
+) {
+  return left.x < right.x + right.width && left.x + left.width > right.x
+    && left.y < right.y + right.height && left.y + left.height > right.y;
+}
+
 test("keeps the task list and task forms usable at the responsive widths", async ({ page }) => {
   await signIn(page);
 
@@ -130,9 +138,14 @@ test("lays out the Ideas search, sidebar, and content column like Keep on deskto
   expect(search.y).toBeGreaterThanOrEqual(topbar.y);
   expect(search.y + search.height).toBeLessThanOrEqual(topbar.y + topbar.height + 1);
   expect(search.x).toBeLessThan(nav.x);
+  const head = await boxOf(page, ".idea-sidebar__head");
+  const filters = await boxOf(page, ".idea-filters");
   expect(sidebar.x).toBeLessThanOrEqual(1);
   expect(sidebar.y).toBeGreaterThanOrEqual(topbar.y + topbar.height - 1);
   expect(sidebar.width).toBeLessThanOrEqual(240);
+  expect(head.height).toBeLessThan(60);
+  expect(filters.y).toBeLessThan(sidebar.y + 120);
+  expect(filters.height).toBeLessThan(240);
   expect(content.width).toBeLessThanOrEqual(1120);
   const mainLeft = sidebar.x + sidebar.width;
   expect(content.x).toBeGreaterThanOrEqual(mainLeft);
@@ -151,9 +164,11 @@ test("keeps the Ideas layout full width with a topbar drawer on mobile (Issue #8
   const sidebar = await boxOf(page, "[data-idea-sidebar]");
   const composer = await boxOf(page, "[data-idea-composer]");
   const grid = await boxOf(page, "[data-idea-grid]");
+  const input = await boxOf(page, "[data-idea-search-input]");
   expect(search.x).toBeGreaterThanOrEqual(topbar.x);
   expect(search.y).toBeGreaterThanOrEqual(topbar.y);
   expect(search.y + search.height).toBeLessThanOrEqual(topbar.y + topbar.height + 1);
+  expect(input.width).toBeGreaterThan(150);
   expect(sidebar.x).toBeLessThan(0);
   expect(composer.x).toBeGreaterThanOrEqual(15);
   expect(composer.x).toBeLessThanOrEqual(17);
@@ -203,6 +218,41 @@ test("switches the Ideas layout at 60rem and omits its search on Tasks and DS (I
   await expect(page.locator("[data-idea-search]")).toHaveCount(0);
   await page.goto("/ds");
   await expect(page.locator("[data-idea-search]")).toHaveCount(0);
+});
+
+test("keeps the Ideas topbar usable at the 40rem and 60rem breakpoints (Issue #843)", async ({ page }) => {
+  await signIn(page);
+  await createIdeasLayoutNote(page);
+  for (const width of [640, 768, 959, 960, 1024]) {
+    await gotoIdeasAt(page, width);
+    const input = await boxOf(page, "[data-idea-search-input]");
+    const brand = await boxOf(page, ".brand");
+    const nav = await boxOf(page, ".nav");
+    expect(input.width).toBeGreaterThan(140);
+    expect(brand.height).toBeLessThan(45);
+    expect(nav.height).toBeLessThan(52);
+    await expectNoHorizontalOverflow(page);
+  }
+
+  for (const width of [640, 768, 960, 1024]) {
+    await gotoIdeasAt(page, width);
+    const card = page.locator(".idea-card").first();
+    await card.hover();
+    await card.locator("[data-idea-select]").check();
+    const bar = page.locator("[data-idea-bulk-bar]");
+    await expect(bar).toBeVisible();
+    await expect(page.locator(".topbar [data-idea-search]")).toBeHidden();
+    const barBox = await boxOf(page, "[data-idea-bulk-bar]");
+    const navBox = await boxOf(page, ".nav");
+    expect(barBox.x).toBeGreaterThanOrEqual(0);
+    expect(barBox.x + barBox.width).toBeLessThanOrEqual(width + 1);
+    expect(barBox.y + barBox.height).toBeLessThanOrEqual(960);
+    expect(await bar.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+    expect(rectsOverlap(barBox, navBox)).toBe(false);
+    await expectNoHorizontalOverflow(page);
+    await bar.locator("[data-idea-bulk-clear]").click();
+    await expect(bar).toBeHidden();
+  }
 });
 
 test("keeps the DS memo editor usable inside the viewport on narrow screens (Issue #804)", async ({ page }) => {

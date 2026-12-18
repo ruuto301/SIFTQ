@@ -26,7 +26,7 @@ export const Layout: FC<{ active: ActiveKey; topbar?: JSX.Element; children?: JS
       </DocumentHead>
     </head>
     <body>
-      <header class="topbar">
+      <header class={active === "ideas" ? "topbar topbar--ideas" : "topbar"}>
         <a class="brand" href="/ideas">{BRAND_NAME}</a>
         {topbar}
         <nav class="nav" aria-label="Primary">

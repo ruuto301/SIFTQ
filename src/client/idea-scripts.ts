@@ -1701,7 +1701,7 @@ function initializeIdeaComposer(page) {
     closeIdeaComposerPalette(composer);
   };
   composer.addEventListener("click", closePaletteOutside);
-  page.addEventListener("click", closePaletteOutside);
+  document.addEventListener("click", closePaletteOutside);
   composer.addEventListener("keydown", function (event) {
     if (!(event.ctrlKey || event.metaKey) || event.key !== "Enter") return;
     event.preventDefault();
@@ -1765,6 +1765,9 @@ function ideaCancelLongPress() {
   if (ideaLongPressTimer) { clearTimeout(ideaLongPressTimer); ideaLongPressTimer = null; }
 }
 function ideaSearchApply(page, form) {
+  var currentPage = ideaPage();
+  if (!currentPage) return;
+  page = currentPage;
   var url = ideaSearchUrl(form);
   try { history.replaceState(null, "", url); } catch (error) {}
   var seq = (document.__ideaSearchSeq || 0) + 1;
@@ -1850,16 +1853,17 @@ function initializeIdeaSearch(page) {
       clearTimeout(form.__ideaSearchTimer);
       form.__ideaSearchTimer = null;
     }
-    ideaSearchCancelTimer(page);
+    ideaSearchCancelTimer(ideaPage() || page);
   };
   var schedule = function () {
     document.__ideaSearchSeq = (document.__ideaSearchSeq || 0) + 1;
     clearTimer();
     form.__ideaSearchTimer = setTimeout(function () {
       form.__ideaSearchTimer = null;
-      ideaSearchApply(page, form);
+      ideaSearchApply(ideaPage() || page, form);
     }, 200);
-    page.__ideaSearchTimer = form.__ideaSearchTimer;
+    var activePage = ideaPage() || page;
+    activePage.__ideaSearchTimer = form.__ideaSearchTimer;
   };
   input.addEventListener("input", function (event) {
     if (event && event.isComposing) return;

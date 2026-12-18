@@ -89,6 +89,11 @@ describe("styles regression guards", () => {
     const layout = cssBlock(/(?:^|\n)\.idea-layout \{[^}]*\}/);
     expect(layout).toContain("display: grid;");
     expect(layout).toContain("grid-template-columns: 220px minmax(0, 1fr);");
+    const sidebar = cssBlock(/(?:^|\n)\.idea-sidebar \{[^}]*\}/);
+    expect(sidebar).toContain("align-content: start;");
+    const colors = cssBlock(/(?:^|\n)\.idea-bulk-bar__colors \{[^}]*\}/);
+    expect(colors).toContain("flex-wrap: wrap;");
+    expect(STYLES_CSS).toContain(".topbar--ideas .nav");
   });
 
   it("keeps the mobile bulk-action buttons content-sized with a uniform height (Issue #810)", () => {

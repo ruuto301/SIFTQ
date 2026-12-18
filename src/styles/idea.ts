@@ -18,9 +18,19 @@ export const IDEA_CSS = `
 }
 
 @media (width >= 60rem) {
+  .topbar--ideas .brand,
+  .topbar--ideas .nav,
+  .topbar--ideas .topbar-actions {
+    flex-shrink: 0;
+  }
+
+  .topbar--ideas .nav {
+    flex-wrap: nowrap;
+  }
+
   .is-idea-selecting .topbar-ideas {
-    flex-basis: 540px;
-    max-width: 640px;
+    flex: 1 1 0;
+    max-width: 760px;
   }
 }
 
@@ -31,6 +41,7 @@ export const IDEA_CSS = `
 }
 
 .idea-sidebar {
+  align-content: start;
   align-self: stretch;
   border-right: 1px solid #bdbdbd;
   display: grid;
@@ -63,6 +74,7 @@ export const IDEA_CSS = `
 }
 
 .idea-filters {
+  align-content: start;
   display: grid;
   gap: 4px;
 }
@@ -1397,7 +1409,9 @@ export const IDEA_CSS = `
 
 .idea-bulk-bar__colors {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
+  min-width: 0;
 }
 
 .idea-snackbar {
@@ -1431,6 +1445,20 @@ export const IDEA_CSS = `
 }
 
 @media (width < 60rem) {
+  .topbar--ideas {
+    flex-wrap: wrap;
+  }
+
+  .topbar--ideas .brand,
+  .topbar--ideas .topbar-actions {
+    flex-shrink: 0;
+  }
+
+  .topbar--ideas .nav {
+    flex-basis: 100%;
+    order: 3;
+  }
+
   .idea-layout {
     grid-template-columns: minmax(0, 1fr);
   }

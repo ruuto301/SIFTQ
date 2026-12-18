@@ -32,6 +32,8 @@ describe("Layout", () => {
         <span>content</span>
       </Layout>,
     );
+    expect(tasksHtml).toContain('class="topbar"');
+    expect(ideasHtml).toContain('class="topbar topbar--ideas"');
     const header = ideasHtml.slice(ideasHtml.indexOf("<header"), ideasHtml.indexOf("</header>"));
     expect(header).toContain("data-idea-search");
     expect(ideasHtml.indexOf("data-idea-search")).toBeLessThan(ideasHtml.indexOf("<nav"));
