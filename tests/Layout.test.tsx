@@ -23,6 +23,22 @@ describe("Layout", () => {
     expect(html).toContain('href="data:image/svg+xml,');
   });
 
+  it("renders topbar controls inside the header only when provided", () => {
+    const tasksHtml = renderToString(<Layout active="tasks"><span>content</span></Layout>);
+    expect(tasksHtml).not.toContain("data-idea-search");
+
+    const ideasHtml = renderToString(
+      <Layout active="ideas" topbar={<form data-idea-search="true"><input data-idea-search-input /></form>}>
+        <span>content</span>
+      </Layout>,
+    );
+    expect(tasksHtml).toContain('class="topbar"');
+    expect(ideasHtml).toContain('class="topbar topbar--ideas"');
+    const header = ideasHtml.slice(ideasHtml.indexOf("<header"), ideasHtml.indexOf("</header>"));
+    expect(header).toContain("data-idea-search");
+    expect(ideasHtml.indexOf("data-idea-search")).toBeLessThan(ideasHtml.indexOf("<nav"));
+  });
+
   it("orders the primary nav as Ideas, Tasks, DS", () => {
     for (const active of ["ideas", "tasks", "ds"] as const) {
       const html = renderToString(<Layout active={active}><span>content</span></Layout>);

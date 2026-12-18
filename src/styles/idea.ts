@@ -2,28 +2,51 @@ export const IDEA_CSS = `
 .page--idea {
   background: transparent;
   color: #303030;
-  margin: 0 auto;
-  max-width: 1400px;
+  margin: 0;
+  max-width: none;
   min-height: calc(100vh - 63px);
-  padding: 24px 16px 48px;
+  padding: 0;
+}
+
+.topbar-ideas {
+  align-items: center;
+  display: flex;
+  flex: 1 1 220px;
+  gap: 8px;
+  max-width: 420px;
+  min-width: 0;
+}
+
+@media (width >= 60rem) {
+  .topbar--ideas .brand,
+  .topbar--ideas .nav,
+  .topbar--ideas .topbar-actions {
+    flex-shrink: 0;
+  }
+
+  .topbar--ideas .nav {
+    flex-wrap: nowrap;
+  }
+
+  .is-idea-selecting .topbar-ideas {
+    flex: 1 1 0;
+    max-width: 760px;
+  }
 }
 
 .idea-layout {
   display: grid;
-  gap: 24px;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-@media (width >= 60rem) {
-  .idea-layout {
-    grid-template-columns: 220px minmax(0, 1fr);
-  }
+  grid-template-columns: 220px minmax(0, 1fr);
+  min-height: inherit;
 }
 
 .idea-sidebar {
-  align-self: start;
+  align-content: start;
+  align-self: stretch;
+  border-right: 1px solid #bdbdbd;
   display: grid;
   gap: 12px;
+  padding: 24px 16px;
 }
 
 .idea-sidebar__head {
@@ -51,6 +74,7 @@ export const IDEA_CSS = `
 }
 
 .idea-filters {
+  align-content: start;
   display: grid;
   gap: 4px;
 }
@@ -83,27 +107,29 @@ export const IDEA_CSS = `
 }
 
 .idea-main {
-  display: grid;
-  gap: 16px;
   min-width: 0;
 }
 
-.idea-toolbar {
-  align-items: center;
-  display: flex;
-  gap: 12px;
+.idea-content {
+  display: grid;
+  gap: 16px;
+  margin: 0 auto;
+  max-width: 1120px;
+  padding: 24px 24px 48px;
+  width: 100%;
 }
 
-.idea-toolbar__menu {
+.idea-topbar__menu {
   background: #e4e4e4;
   border: 2px solid #1f1f1f;
   border-radius: 8px;
   color: #303030;
   cursor: pointer;
   display: none;
+  flex: 0 0 auto;
   font: inherit;
   font-size: 18px;
-  height: 38px;
+  height: 36px;
   padding: 0 10px;
 }
 
@@ -113,6 +139,16 @@ export const IDEA_CSS = `
   flex: 1 1 auto;
   gap: 8px;
   min-width: 0;
+}
+
+.idea-search__clear {
+  align-items: center;
+  display: inline-flex;
+  flex: 0 0 auto;
+  font-size: 18px;
+  height: 32px;
+  justify-content: center;
+  width: 32px;
 }
 
 .idea-search input[type="search"] {
@@ -1340,7 +1376,7 @@ export const IDEA_CSS = `
   padding: 8px 12px;
 }
 
-.page--idea.is-selecting .idea-search {
+.is-idea-selecting .idea-search {
   display: none;
 }
 
@@ -1373,7 +1409,9 @@ export const IDEA_CSS = `
 
 .idea-bulk-bar__colors {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
+  min-width: 0;
 }
 
 .idea-snackbar {
@@ -1407,6 +1445,24 @@ export const IDEA_CSS = `
 }
 
 @media (width < 60rem) {
+  .topbar--ideas {
+    flex-wrap: wrap;
+  }
+
+  .topbar--ideas .brand,
+  .topbar--ideas .topbar-actions {
+    flex-shrink: 0;
+  }
+
+  .topbar--ideas .nav {
+    flex-basis: 100%;
+    order: 3;
+  }
+
+  .idea-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .idea-sidebar {
     background: #d8d8d8;
     border-right: 2px solid #1f1f1f;
@@ -1432,8 +1488,13 @@ export const IDEA_CSS = `
   }
 
   .idea-sidebar__close,
-  .idea-toolbar__menu {
+  .idea-topbar__menu {
     display: inline-flex;
+  }
+
+  .idea-content {
+    max-width: none;
+    padding: 16px;
   }
 
   .idea-search input[type="search"] {
@@ -1447,6 +1508,12 @@ export const IDEA_CSS = `
 }
 
 @media (width < 40rem) {
+  .topbar-ideas {
+    flex: 1 1 100%;
+    max-width: none;
+    order: 2;
+  }
+
   .idea-snackbar {
     top: 120px;
   }

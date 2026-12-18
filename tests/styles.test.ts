@@ -63,19 +63,37 @@ describe("styles regression guards", () => {
     expect(link?.[0]).not.toContain("48px");
   });
 
-  it("keeps the Ideas bulk bar in the toolbar and the snackbar at the top (Issue #838)", () => {
+  it("keeps the Ideas bulk bar in the topbar and the snackbar at the top (Issue #838)", () => {
     const bulk = cssBlock(/(?:^|\n)\.idea-bulk-bar \{[^}]*\}/);
     expect(bulk).toContain("flex: 1 1 auto;");
     expect(bulk).not.toContain("position: fixed;");
     expect(bulk).not.toContain("bottom: 16px;");
 
-    const hiddenSearch = cssBlock(/(?:^|\n)\.page--idea\.is-selecting \.idea-search \{[^}]*\}/);
+    const hiddenSearch = cssBlock(/(?:^|\n)\.is-idea-selecting \.idea-search \{[^}]*\}/);
     expect(hiddenSearch).toContain("display: none;");
 
     const snackbar = cssBlock(/(?:^|\n)\.idea-snackbar \{[^}]*\}/);
     expect(snackbar).toContain("position: fixed;");
     expect(snackbar).toContain("top: 72px;");
     expect(snackbar).not.toContain("bottom:");
+  });
+
+  it("gives the Ideas content column an independent centered max width (Issue #843)", () => {
+    const page = cssBlock(/(?:^|\n)\.page--idea \{[^}]*\}/);
+    expect(page).not.toContain("max-width: 1400px;");
+    const content = cssBlock(/(?:^|\n)\.idea-content \{[^}]*\}/);
+    expect(content).toContain("max-width: 1120px;");
+    expect(content).toContain("margin: 0 auto;");
+    const topbarIdeas = cssBlock(/(?:^|\n)\.topbar-ideas \{[^}]*\}/);
+    expect(topbarIdeas).toContain("display: flex;");
+    const layout = cssBlock(/(?:^|\n)\.idea-layout \{[^}]*\}/);
+    expect(layout).toContain("display: grid;");
+    expect(layout).toContain("grid-template-columns: 220px minmax(0, 1fr);");
+    const sidebar = cssBlock(/(?:^|\n)\.idea-sidebar \{[^}]*\}/);
+    expect(sidebar).toContain("align-content: start;");
+    const colors = cssBlock(/(?:^|\n)\.idea-bulk-bar__colors \{[^}]*\}/);
+    expect(colors).toContain("flex-wrap: wrap;");
+    expect(STYLES_CSS).toContain(".topbar--ideas .nav");
   });
 
   it("keeps the mobile bulk-action buttons content-sized with a uniform height (Issue #810)", () => {

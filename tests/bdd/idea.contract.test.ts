@@ -652,13 +652,30 @@ describe("Ideas without labels (BDD-TM-047)", () => {
 });
 
 describe("Ideas maximum width (BDD-TM-050)", () => {
-  it("keeps the page width capped and packs cards in masonry columns", async () => {
+  it("caps the content column independently and packs cards in masonry columns", async () => {
     const css = await (await request("/styles.css")).text();
 
-    expect(css).toMatch(/\.page--idea\s*\{[^}]*max-width: 1400px/);
+    expect(css).not.toMatch(/\.page--idea\s*\{[^}]*max-width: 1400px/);
+    expect(css).toMatch(/\.idea-content\s*\{[^}]*max-width: 1120px/);
     expect(css).toMatch(/\.idea-grid\s*\{[^}]*position: relative/);
     expect(css).not.toMatch(/\.idea-card__body\s*\{[^}]*max-height: 336px/);
     expect(css).not.toContain("columns: 3;");
     expect(css).not.toContain("columns: 4;");
+  });
+
+  it("renders the search in the topbar, removes the Ideas heading, and keeps the sidebar at the page edge", async () => {
+    const html = await (await request("/ideas")).text();
+    const topbar = html.slice(html.indexOf("<header"), html.indexOf("</header>"));
+    const main = html.slice(html.indexOf("<main"));
+
+    expect(topbar).toContain("data-idea-search");
+    expect(topbar).toContain("data-idea-sidebar-toggle");
+    expect(topbar).toContain("data-idea-bulk-bar");
+    expect(main).not.toContain("data-idea-search");
+    expect(main).not.toContain("data-idea-bulk-bar");
+    expect(main).not.toContain("<h1 class=\"page-title\">Ideas</h1>");
+    expect(main).toContain("data-idea-sidebar");
+    expect(main).toContain("data-idea-composer");
+    expect(main).toContain("data-idea-grid");
   });
 });

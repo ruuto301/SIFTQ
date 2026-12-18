@@ -42,7 +42,7 @@ async function top(locator: ReturnType<Page["locator"]>): Promise<number> {
   return box.y;
 }
 
-test("hides search and shows the bulk bar in the top toolbar (Issue #835)", async ({ page }) => {
+test("hides search and shows the bulk bar in the topbar (Issue #835)", async ({ page }) => {
   await gotoIdeas(page);
   const prefix = `top bulk ${Date.now()}`;
   const firstId = await createNote(page, `${prefix} one`);
@@ -52,12 +52,13 @@ test("hides search and shows the bulk bar in the top toolbar (Issue #835)", asyn
   const cards = page.locator(".idea-card");
   const search = page.locator("[data-idea-search]");
   const bar = page.locator("[data-idea-bulk-bar]");
+  await expect(page.locator(".topbar [data-idea-search]")).toHaveCount(1);
   await cards.first().hover();
   await cards.first().locator("[data-idea-select]").check();
 
   await expect(search).toBeHidden();
   await expect(bar).toBeVisible();
-  await expect(page.locator(".idea-toolbar [data-idea-bulk-bar]")).toHaveCount(1);
+  await expect(page.locator(".topbar [data-idea-bulk-bar]")).toHaveCount(1);
   expect(await top(bar)).toBeLessThan(await top(page.locator("[data-idea-composer]")));
   expect(await page.evaluate(() => {
     const element = document.querySelector("[data-idea-bulk-bar]");

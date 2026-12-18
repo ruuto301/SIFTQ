@@ -9,7 +9,7 @@ const PIXEL_PNG = Buffer.from(
 test("attaches an image through the composer and serves it from the attachments API", async ({ page }) => {
   await signIn(page);
   await page.goto("/ideas");
-  await expect(page.getByRole("heading", { name: "Ideas", exact: true })).toBeVisible();
+  await expect(page.locator(".topbar [data-idea-search]")).toBeVisible();
 
   const title = `Ideas image e2e ${Date.now()}`;
   await page.locator("[data-idea-composer-trigger]").click();

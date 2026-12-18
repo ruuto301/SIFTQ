@@ -212,7 +212,7 @@ test("orders the bulk bar for normal and trash views (Issue #831)", async ({ pag
   await expect(bar.locator("[data-idea-bulk-pin]")).toHaveCount(0);
 });
 
-test("orders the main column as search, composer, then memo list without the filter panel (Issue #833)", async ({ page }) => {
+test("puts search in the topbar, then composer, then the memo list without the filter panel (Issue #833)", async ({ page }) => {
   await gotoIdeas(page);
   for (const selector of [
     "[data-idea-chips]",
@@ -223,6 +223,9 @@ test("orders the main column as search, composer, then memo list without the fil
   ]) {
     await expect(page.locator(selector)).toHaveCount(0);
   }
+  await expect(page.locator(".topbar [data-idea-search]")).toHaveCount(1);
+  await expect(page.locator(".idea-main [data-idea-search]")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Ideas", exact: true })).toHaveCount(0);
 
   const positions = await page.evaluate(() => {
     const top = (selector: string): number => {
@@ -231,7 +234,7 @@ test("orders the main column as search, composer, then memo list without the fil
       return element.getBoundingClientRect().top;
     };
     return {
-      search: top(".idea-toolbar"),
+      search: top("[data-idea-search]"),
       composer: top("[data-idea-composer]"),
       grid: top("[data-idea-grid]"),
     };

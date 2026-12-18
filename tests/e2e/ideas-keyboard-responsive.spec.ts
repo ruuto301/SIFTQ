@@ -26,15 +26,15 @@ async function createNote(page: Page, title: string, body: string): Promise<stri
 
 test("supports /, n, Esc shortcuts and traps focus in the detail dialog (BDD-TM-054)", async ({ page }) => {
   await gotoIdeas(page);
-  await page.locator(".page-title").click();
+  await page.locator(".topbar").click({ position: { x: 4, y: 4 } });
   await page.keyboard.press("n");
   const composer = page.locator("[data-idea-composer]");
   await expect(composer.locator("[data-idea-composer-editor]")).toBeVisible();
   await expect(composer.getByLabel("メモのタイトル")).toBeFocused();
 
-  await page.locator(".page-title").click();
+  await page.locator(".topbar").click({ position: { x: 4, y: 4 } });
   await page.keyboard.press("/");
-  await expect(page.getByLabel("メモを検索")).toBeFocused();
+  await expect(page.locator(".topbar [data-idea-search-input]")).toBeFocused();
 
   const title = `keys ${Date.now()}`;
   await createNote(page, title, "body");
@@ -83,9 +83,11 @@ test("filters by pinned and unpinned from the sidebar (BDD-TM-037)", async ({ pa
   await expect(page.locator(".idea-card")).toContainText(`${prefix} plain`);
 });
 
-test("opens the sidebar as a drawer on mobile without horizontal overflow (BDD-TM-050)", async ({ page }) => {
+test("opens the sidebar as a drawer from the topbar on mobile without horizontal overflow (BDD-TM-050)", async ({ page }) => {
   await gotoIdeas(page);
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".topbar [data-idea-search]")).toHaveCount(1);
+  await expect(page.locator(".topbar [data-idea-sidebar-toggle]")).toBeVisible();
 
   const sidebar = page.locator("[data-idea-sidebar]");
   await expect.poll(async () => (await sidebar.boundingBox())?.x ?? 0).toBeLessThan(0);
