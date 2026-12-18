@@ -37,9 +37,8 @@ export type IdeaBoardLoader = {
 export async function loadIdeaBoard(
   loader: IdeaBoardLoader,
 ): Promise<Result<IdeaBoardData, IdeaBoardRepositoryError>> {
-  const listed = await loader.notes();
+  const [listed, counted] = await Promise.all([loader.notes(), loader.counts()]);
   if (!listed.ok) return listed;
-  const counted = await loader.counts();
   if (!counted.ok) return counted;
   const noteIds = listed.value.map((note) => note.id);
   const [images, attachments] = await Promise.all([loader.images(noteIds), loader.attachments(noteIds)]);

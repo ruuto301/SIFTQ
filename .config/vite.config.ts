@@ -405,32 +405,17 @@ export default defineConfig({
             "error",
             {
               selector:
-                ":matches(ForStatement, ForOfStatement, ForInStatement, WhileStatement, DoWhileStatement) CallExpression[callee.object.name=/^(repository|repositoryForRequest|repo|ideas|tasks|images|dsMemos|ideaRepository|imageRepository|dsMemoRepository)$/]",
+                ":matches(ForStatement, ForOfStatement, ForInStatement, WhileStatement, DoWhileStatement) :matches(CallExpression[callee.object.name=/^(repository|repositoryForRequest|repo|ideas|tasks|images|dsMemos|ideaRepository|imageRepository|dsMemoRepository)$/], CallExpression[callee.object.property.name=/^(repository|repo|ideas|tasks|images|dsMemos)$/], CallExpression[callee.object.callee.name=/^(repository|repo|ideaRepository|imageRepository|dsMemoRepository)$/], CallExpression[callee.object.callee.property.name=/^(repository|repo|ideas|tasks|images|dsMemos)$/])",
               message: "Do not call a repository inside a loop; use a bulk/aggregate API.",
             },
             {
               selector:
-                ":matches(ForStatement, ForOfStatement, ForInStatement, WhileStatement, DoWhileStatement) CallExpression[callee.object.property.name=/^(repository|repo|ideas|tasks|images|dsMemos)$/]",
-              message: "Do not call a repository inside a loop; use a bulk/aggregate API.",
-            },
-            {
-              selector:
-                ":matches(ForStatement, ForOfStatement, ForInStatement, WhileStatement, DoWhileStatement) CallExpression[callee.object.callee.name=/^(repository|repo|ideaRepository|imageRepository|dsMemoRepository)$/]",
-              message: "Do not call a repository inside a loop; use a bulk/aggregate API.",
-            },
-            {
-              selector:
-                "CallExpression[callee.property.name=/^(map|flatMap|forEach|filter|reduce)$/] > ArrowFunctionExpression CallExpression[callee.object.name=/^(repository|repositoryForRequest|repo|ideas|tasks|images|dsMemos|ideaRepository|imageRepository|dsMemoRepository)$/]",
+                "CallExpression[callee.property.name=/^(map|flatMap|forEach|filter|reduce)$/] > :matches(ArrowFunctionExpression, FunctionExpression) :matches(CallExpression[callee.object.name=/^(repository|repositoryForRequest|repo|ideas|tasks|images|dsMemos|ideaRepository|imageRepository|dsMemoRepository)$/], CallExpression[callee.object.property.name=/^(repository|repo|ideas|tasks|images|dsMemos)$/], CallExpression[callee.object.callee.name=/^(repository|repo|ideaRepository|imageRepository|dsMemoRepository)$/], CallExpression[callee.object.callee.property.name=/^(repository|repo|ideas|tasks|images|dsMemos)$/])",
               message: "Do not call a repository inside an array callback; use a bulk/aggregate API.",
             },
             {
               selector:
-                "CallExpression[callee.property.name=/^(map|flatMap|forEach|filter|reduce)$/] > ArrowFunctionExpression CallExpression[callee.object.callee.name=/^(repository|repo|ideaRepository|imageRepository|dsMemoRepository)$/]",
-              message: "Do not call a repository inside an array callback; use a bulk/aggregate API.",
-            },
-            {
-              selector:
-                "CallExpression[callee.property.name=/^(map|flatMap|forEach|filter|reduce)$/] > ArrowFunctionExpression[async=true]",
+                "CallExpression[callee.property.name=/^(map|flatMap|forEach|filter|reduce)$/] > :matches(ArrowFunctionExpression[async=true], FunctionExpression[async=true])",
               message: "Do not use async array callbacks; await Promise.all outside or use a bulk API.",
             },
           ],

@@ -235,7 +235,14 @@ describe("Ideas page", () => {
   });
 
   it("loads the board without calling per-note image or attachment APIs (BDD-TM-064)", async () => {
-    const forbidden = createMemoryIdeaRepository();
+    const created = createIdeaNote({
+      id: "guarded-note",
+      owner_id: "local",
+      title: "guarded note",
+      created_at: "2026-01-01T00:00:00.000Z",
+    });
+    if (!created.ok) throw new Error("expected a valid guarded note");
+    const forbidden = createMemoryIdeaRepository([{ ...created.value, updated_at: "2026-01-01T00:00:00.000Z" }]);
     const guarded: IdeaRepository = {
       ...forbidden,
       listImages: () => Promise.reject(new Error("per-note listImages must not be called by the screen")),
@@ -246,6 +253,7 @@ describe("Ideas page", () => {
     try {
       const response = await request("/ideas");
       expect(response.status).toBe(200);
+      expect(await response.text()).toContain("guarded note");
     } finally {
       repo = original;
     }

@@ -18,7 +18,7 @@
 ## 実行時クエリ数ゲート
 
 - `tests/helpers/recording-d1.ts` の `RecordingD1Database` は、通常の statement と `batch` 内の全 statement を実行クエリとして数える。
-- `tests/screen-queries.test.ts` が `/ideas` `/tasks` `/ds` の画面ルートを N=1 と N=30 のフィクスチャで実行し、クエリ数が増えないことと予算（`/ideas` 5、`/tasks` 2、`/ds` 1）以下であることを検査する。要求 ID は `BDD-TM-064`。
+- `tests/screen-queries.test.ts` が `/ideas` `/tasks` `/ds` の画面ルートを N=1 と N=30 のフィクスチャで実行し、クエリ数が増えないことと予算（`/ideas` 5、`/tasks` 2、`/ds` 1）以下であることを検査する。AC（BDD）ID は `BDD-TM-064`（`REQ-TM-037` / `SPEC-TM-054`）。
 
 ## size-limit
 

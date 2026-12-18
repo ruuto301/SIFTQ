@@ -44,6 +44,7 @@ module.exports = {
           disabled: false,
         },
         extraHeaders: { Cookie: cookie },
+        chromeFlags: "--no-sandbox --disable-dev-shm-usage",
       },
     },
     assert: {

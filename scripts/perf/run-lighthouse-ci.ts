@@ -12,6 +12,7 @@ import type { ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { deflateSync } from "node:zlib";
 import { SESSION_COOKIE_NAME, createSession } from "../../src/auth";
 
 const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
@@ -19,12 +20,57 @@ const port = Number(process.env["LHCI_PORT"] ?? "4181");
 const baseUrl = `http://127.0.0.1:${port}`;
 const sessionSecret = "lighthouse-local-session-secret";
 const outputDir = path.join(repoRoot, "tmp", "lighthouse");
-const noteCount = 12;
+const noteCount = 18;
 const taskCount = 10;
-const PIXEL_PNG = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
-  "base64",
-);
+const NOTE_BODY = "Lighthouse card body line\n".repeat(24);
+
+function crc32(data: Uint8Array): number {
+  let crc = 0xffffffff;
+  for (const byte of data) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit += 1) {
+      crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function pngChunk(type: string, data: Buffer): Buffer {
+  const typeBytes = Buffer.from(type, "ascii");
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length, 0);
+  const checksum = Buffer.alloc(4);
+  checksum.writeUInt32BE(crc32(Buffer.concat([typeBytes, data])), 0);
+  return Buffer.concat([length, typeBytes, data, checksum]);
+}
+
+/** Deterministic incompressible PNG larger than Lighthouse's 2 KiB offscreen threshold. */
+function createTestPng(width = 64, height = 64): Buffer {
+  const raw = Buffer.alloc((width * 4 + 1) * height);
+  let state = 0x12345678;
+  for (let y = 0; y < height; y += 1) {
+    const rowStart = y * (width * 4 + 1);
+    for (let x = 0; x < width; x += 1) {
+      const pixelStart = rowStart + 1 + x * 4;
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      raw[pixelStart] = state & 0xff;
+      raw[pixelStart + 1] = (state >>> 8) & 0xff;
+      raw[pixelStart + 2] = (state >>> 16) & 0xff;
+      raw[pixelStart + 3] = 255;
+    }
+  }
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  header[9] = 6;
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    pngChunk("IHDR", header),
+    pngChunk("IDAT", deflateSync(raw)),
+    pngChunk("IEND", Buffer.alloc(0)),
+  ]);
+}
 
 type Seeded = { noteIds: string[]; taskIds: string[]; imageId: string | null };
 
@@ -112,18 +158,23 @@ async function seed(cookie: string): Promise<Seeded> {
     const id = expectId(
       await api("/api/ideas/notes", cookie, {
         method: "POST",
-        body: JSON.stringify({ title: `lighthouse note ${index}`, body: `本文 ${index}` }),
+        body: JSON.stringify({ title: `lighthouse note ${index}`, body: NOTE_BODY }),
       }),
     );
     seeded.noteIds.push(id);
+    if (index === 0) await new Promise((resolve) => setTimeout(resolve, 20));
   }
   const form = new FormData();
-  form.append("file", new File([PIXEL_PNG], "pixel.png", { type: "image/png" }));
+  const png = createTestPng();
+  const pngBytes = new Uint8Array(png.byteLength);
+  pngBytes.set(png);
+  form.append("file", new File([pngBytes], "lighthouse.png", { type: "image/png" }));
   const imageId = expectId(await api("/api/images", cookie, { method: "POST", body: form }));
   seeded.imageId = imageId;
-  const lastNoteId = seeded.noteIds[seeded.noteIds.length - 1];
-  if (lastNoteId !== undefined) {
-    await api(`/api/ideas/notes/${lastNoteId}/images`, cookie, {
+  // The first created note sorts last (oldest updated_at) and stays below four mobile viewports.
+  const offscreenNoteId = seeded.noteIds[0];
+  if (offscreenNoteId !== undefined) {
+    await api(`/api/ideas/notes/${offscreenNoteId}/images`, cookie, {
       method: "POST",
       body: JSON.stringify({ imageId }),
     });
