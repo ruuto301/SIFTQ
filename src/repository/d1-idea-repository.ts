@@ -29,6 +29,7 @@ const IDEA_ATTACHMENT_COLUMNS =
 const IDEA_ATTACHMENT_SELECT = `SELECT ${IDEA_ATTACHMENT_COLUMNS} FROM idea_attachments`;
 /** 一覧系クエリの共通上限。 */
 const IDEA_ROW_LIMIT = 50;
+// 一覧の最大200件 × メモあたりの画像/添付上限10件。上限変更時はここも合わせる。
 const IDEA_BATCH_ROW_LIMIT = 2000;
 const IDEA_BULK_LIMIT = 50;
 const IDEA_TRASH_PURGE_LIMIT = 200;
