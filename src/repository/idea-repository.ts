@@ -1,10 +1,11 @@
-import type { IdeaColor, IdeaNoteCounts, IdeaError, IdeaImage, IdeaNote, IdeaNoteQuery } from "../idea";
+import type { IdeaColor, IdeaNoteCounts, IdeaImage, IdeaNote, IdeaNoteQuery } from "../idea";
 import type { IdeaAttachment, IdeaAttachmentPreview } from "../idea-attachment";
 import type { Result } from "../task";
+import type { IdeaBoardRepository, IdeaBoardRepositoryError } from "./idea-board-repository";
 
-export type IdeaRepositoryError = IdeaError;
+export type IdeaRepositoryError = IdeaBoardRepositoryError;
 
-export interface IdeaRepository {
+export interface IdeaRepository extends IdeaBoardRepository {
   list(owner_id: string, query?: IdeaNoteQuery): Promise<Result<IdeaNote[], IdeaRepositoryError>>;
   counts(owner_id: string): Promise<Result<IdeaNoteCounts, IdeaRepositoryError>>;
   find(id: string, owner_id: string): Promise<Result<IdeaNote | undefined, IdeaRepositoryError>>;

@@ -13,6 +13,7 @@ import { isIdeaAttachment } from "../idea-attachment";
 import { err, ok } from "../task";
 import { isRecord } from "../task";
 import type { Result } from "../task";
+import { loadIdeaBoard } from "./idea-board-repository";
 import type { IdeaRepository, IdeaRepositoryError } from "./idea-repository";
 import { changes, runMutation } from "./d1-changes";
 
@@ -128,6 +129,13 @@ function runMutationNotFound(
 
 export function createD1IdeaRepository(db: D1Database): IdeaRepository {
   return {
+    loadBoard: (owner_id, query) =>
+      loadIdeaBoard({
+        notes: () => listNotes(db, owner_id, query),
+        counts: () => countNotes(db, owner_id),
+        images: (noteIds) => listImagesByNoteIds(db, noteIds, owner_id),
+        attachments: (noteIds) => listAttachmentsByNoteIds(db, noteIds, owner_id),
+      }),
     list: (owner_id, query) => listNotes(db, owner_id, query),
     counts: (owner_id) => countNotes(db, owner_id),
     find: (id, owner_id) => findNoteBySelect(db, IDEAS_SELECT, true, id, owner_id),

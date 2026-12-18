@@ -16,12 +16,19 @@ def test_dependency_cruiser_config_defines_direction_rules() -> None:
     assert "src-not-to-tests" in config
     assert "domain-no-upward-dependency" in config
     assert "repository-no-presentation-dependency" in config
+    assert "idea-screen-uses-board-contract" in config
 
 
 def test_domain_rule_covers_presentation_and_adapters() -> None:
     config = (ROOT / ".config/.dependency-cruiser.cjs").read_text(encoding="utf-8")
     assert 'from: { path: "^src/task\\\\.ts$" }' in config
     assert 'to: { path: "^src/(index\\\\.tsx|components/|preview/|repository/)" }' in config
+
+
+def test_idea_screen_rule_allows_only_the_board_contract() -> None:
+    config = (ROOT / ".config/.dependency-cruiser.cjs").read_text(encoding="utf-8")
+    assert 'from: { path: "^src/routes/idea-screens\\\\.tsx$" }' in config
+    assert 'to: { path: "^src/repository/(?!idea-board-repository\\\\.ts$)" }' in config
 
 
 def test_architecture_ci_runs_dependency_cruiser() -> None:

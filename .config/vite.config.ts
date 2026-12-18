@@ -34,6 +34,7 @@ export default defineConfig({
         name: "vite-plus",
         specifier: "vite-plus/oxlint-plugin",
       },
+      "./.config/lint/restricted-syntax.js",
     ],
     categories: {
       correctness: "warn",
@@ -366,6 +367,7 @@ export default defineConfig({
       "typescript/triple-slash-reference": "error",
       "typescript/unified-signatures": "error",
       "vite-plus/prefer-vite-plus-imports": "error",
+      "no-await-in-loop": "error",
     },
     overrides: [
       {
@@ -392,6 +394,45 @@ export default defineConfig({
           "prefer-const": "error",
           "prefer-rest-params": "error",
           "prefer-spread": "error",
+        },
+      },
+      {
+        files: ["src/routes/**/*.{ts,tsx}", "src/repository/**/*.{ts,tsx}"],
+        rules: {
+          // Repository reads belong in aggregated contracts; never call them
+          // from loops or array callbacks in route/repository code.
+          "project/no-restricted-syntax": [
+            "error",
+            {
+              selector:
+                ":matches(ForStatement, ForOfStatement, ForInStatement, WhileStatement, DoWhileStatement) :matches(CallExpression[callee.object.name=/^(repository|repositoryForRequest|repo|ideas|tasks|images|dsMemos|ideaRepository|imageRepository|dsMemoRepository)$/], CallExpression[callee.object.property.name=/^(repository|repo|ideas|tasks|images|dsMemos)$/], CallExpression[callee.object.callee.name=/^(repository|repo|ideaRepository|imageRepository|dsMemoRepository)$/], CallExpression[callee.object.callee.property.name=/^(repository|repo|ideas|tasks|images|dsMemos)$/])",
+              message: "Do not call a repository inside a loop; use a bulk/aggregate API.",
+            },
+            {
+              selector:
+                "CallExpression[callee.property.name=/^(map|flatMap|forEach|filter|reduce)$/] > :matches(ArrowFunctionExpression, FunctionExpression) :matches(CallExpression[callee.object.name=/^(repository|repositoryForRequest|repo|ideas|tasks|images|dsMemos|ideaRepository|imageRepository|dsMemoRepository)$/], CallExpression[callee.object.property.name=/^(repository|repo|ideas|tasks|images|dsMemos)$/], CallExpression[callee.object.callee.name=/^(repository|repo|ideaRepository|imageRepository|dsMemoRepository)$/], CallExpression[callee.object.callee.property.name=/^(repository|repo|ideas|tasks|images|dsMemos)$/])",
+              message: "Do not call a repository inside an array callback; use a bulk/aggregate API.",
+            },
+            {
+              selector:
+                "CallExpression[callee.property.name=/^(map|flatMap|forEach|filter|reduce)$/] > :matches(ArrowFunctionExpression[async=true], FunctionExpression[async=true])",
+              message: "Do not use async array callbacks; await Promise.all outside or use a bulk API.",
+            },
+          ],
+        },
+      },
+      {
+        files: [
+          "src/backup.ts",
+          "src/idea-purge.ts",
+          "src/idea-link-preview.ts",
+          "tests/**/*.{ts,tsx}",
+          "scripts/**/*.{ts,tsx}",
+        ],
+        rules: {
+          // Sequential maintenance/protocol loops and ordered test steps.
+          // Remove once the loop is expressed as an explicit locked step list.
+          "no-await-in-loop": "off",
         },
       },
       {

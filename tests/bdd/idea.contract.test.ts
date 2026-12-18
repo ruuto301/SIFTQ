@@ -234,6 +234,31 @@ describe("Ideas page", () => {
     expect(body).toContain(">Ideas<");
   });
 
+  it("loads the board without calling per-note image or attachment APIs (BDD-TM-064)", async () => {
+    const created = createIdeaNote({
+      id: "guarded-note",
+      owner_id: "local",
+      title: "guarded note",
+      created_at: "2026-01-01T00:00:00.000Z",
+    });
+    if (!created.ok) throw new Error("expected a valid guarded note");
+    const forbidden = createMemoryIdeaRepository([{ ...created.value, updated_at: "2026-01-01T00:00:00.000Z" }]);
+    const guarded: IdeaRepository = {
+      ...forbidden,
+      listImages: () => Promise.reject(new Error("per-note listImages must not be called by the screen")),
+      listAttachments: () => Promise.reject(new Error("per-note listAttachments must not be called by the screen")),
+    };
+    const original = repo;
+    repo = guarded;
+    try {
+      const response = await request("/ideas");
+      expect(response.status).toBe(200);
+      expect(await response.text()).toContain("guarded note");
+    } finally {
+      repo = original;
+    }
+  });
+
   it("filters the rendered cards through query params", async () => {
     await createNote("Alpha", "hidden", "blue");
     await createNote("Beta", "shown", "red");

@@ -48,14 +48,17 @@ async function deleteUnreferencedTokens(tokens: readonly string[], deps: Cleanup
   if (!tasks.ok || (dsMemo !== null && !dsMemo.ok)) return [];
   const taskDescriptions = tasks.value.map((task) => task.description);
   const dsMemoContent = dsMemo !== null && dsMemo.ok ? dsMemo.value.content : "";
-  const deleted: string[] = [];
-  for (const token of tokens) {
-    if (await isTokenReferenced(token, deps, ownerId, taskDescriptions, dsMemoContent)) continue;
-    const id = imageIdFromToken(token);
-    const result = await deps.images.delete(id, ownerId);
-    if (result.ok && result.value) deleted.push(id);
-  }
-  return deleted;
+  const checks = await Promise.all(
+    tokens.map(async (token) => ({
+      token,
+      referenced: await isTokenReferenced(token, deps, ownerId, taskDescriptions, dsMemoContent),
+    })),
+  );
+  const unreferenced = checks.filter((check) => !check.referenced).map((check) => imageIdFromToken(check.token));
+  const deletions = await Promise.all(
+    unreferenced.map(async (id) => ({ id, result: await deps.images.delete(id, ownerId) })),
+  );
+  return deletions.flatMap(({ id, result }) => (result.ok && result.value ? [id] : []));
 }
 
 /**

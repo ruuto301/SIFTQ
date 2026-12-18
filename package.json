@@ -17,7 +17,9 @@
     "typecheck": "tsc -p tsconfig.json",
     "docs:flow:svg": "mmdc -i docs/contributing/assets/development-flow.mmd -o docs/contributing/assets/development-flow.svg",
     "docs:app-architecture:svg": "mmdc -p docs/contributing/assets/app-architecture-puppeteer.json -c docs/contributing/assets/app-architecture-mermaid.json -i docs/contributing/assets/app-architecture.mmd -o docs/contributing/assets/app-architecture.svg",
-    "docs:domain:svg": "bun tools/domain-blueprint/src/cli.ts build --config .config/domain-blueprint.json"
+    "docs:domain:svg": "bun tools/domain-blueprint/src/cli.ts build --config .config/domain-blueprint.json",
+    "size": "bun scripts/perf/emit-client-assets.ts && vp exec size-limit --config .config/size-limit.json",
+    "lighthouse": "bun scripts/perf/run-lighthouse-ci.ts"
   },
   "dependencies": {
     "hono": "^4.13.16"
@@ -30,17 +32,21 @@
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.3",
     "@lezer/highlight": "^1.2.5",
+    "@lhci/cli": "0.15.1",
     "@mermaid-js/mermaid-cli": "^11.16.0",
     "@playwright/test": "^1.61.1",
+    "@size-limit/file": "^14.3.0",
     "@types/node": "^26.2.0",
     "ajv": "^8.17.1",
     "cf": "1.0.0-beta.27",
     "dependency-cruiser": "^18.2.0",
+    "eslint": "^10.9.1",
     "eslint-plugin-sonarjs": "^4.2.0",
     "jscpd": "^5.0.16",
     "knip": "^6.44.1",
     "md2idx": "^0.3.0",
     "puppeteer": "^25.16.0",
+    "size-limit": "^14.3.0",
     "typescript": "^5.9.3",
     "vite": "npm:@voidzero-dev/vite-plus-core@1.5.1",
     "vite-plus": "1.5.1",
@@ -54,7 +60,10 @@
     "brace-expansion": "^5.0.12",
     "tinypool": "^2.1.2",
     "cross-spawn": "^7.1.1",
-    "ws": "^8.23.0"
+    "ws": "^8.23.0",
+    "basic-ftp": "^6.2.6",
+    "tmp": "^0.2.7",
+    "zod": "^4.6.7"
   },
   "trustedDependencies": [
     "esbuild",
