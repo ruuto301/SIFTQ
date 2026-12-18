@@ -46,6 +46,7 @@ function activePage(path: string): ActiveKey {
 
 function renderPage(c: Context<AppEnv>, content: JSX.Element) {
   if (c.req.header("HX-Request")) return c.html(content);
+  c.header("cache-control", "private, no-store");
   return c.html(<Layout active={activePage(c.req.path)}>{content}</Layout>);
 }
 

@@ -10,5 +10,11 @@
     "pattern": "window.open",
     "reason": "contenteditable 内の http/https リンクで Ctrl/Command クリックを新タブへ遷移させるため。リンクURLはURL検出処理で http/https に限定している。",
     "removal": "contenteditable を使わず、ブラウザ標準の修飾キー付きリンク遷移を直接利用できるUIへ移行する。"
+  },
+  {
+    "path": "src/client/htmx-script.ts",
+    "pattern": "eval",
+    "reason": "自前配信する htmx.org@2.0.4 のランタイムが hx-vars 等の式評価に eval を使うため。利用者入力は既存のエスケープ境界を通る。",
+    "removal": "htmx を廃止するか、eval を使わない CSP 安全なビルドへ移行したとき。"
   }
 ]

@@ -1,13 +1,14 @@
 import type { Child, FC } from "hono/jsx";
 import { BRAND_NAME } from "../brand";
 import { DocumentHead } from "./DocumentHead";
+import { clientAssetHref } from "../client/scripts";
 
 /** Shared standalone HTML document for pages rendered outside the app layout. */
 export const StandalonePage: FC<{ children?: Child }> = ({ children }) => (
   <html lang="ja">
     <head>
       <DocumentHead>
-        <link rel="stylesheet" href="/styles.css" />
+        <link rel="stylesheet" href={clientAssetHref("/styles.css")} />
       </DocumentHead>
     </head>
     <body>{children}</body>

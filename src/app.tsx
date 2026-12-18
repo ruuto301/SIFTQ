@@ -153,7 +153,18 @@ registerOAuthRoutes(app);
 registerMcpRoutes(app, repository, dsMemoRepository);
 
 for (const asset of CLIENT_ASSETS) {
-  app.get(asset.path, (c) => c.body(asset.body, 200, { "content-type": asset.contentType }));
+  app.get(asset.path, (c) =>
+    c.body(asset.body, 200, {
+      "content-type": asset.contentType,
+      "cache-control": "public, max-age=0, must-revalidate",
+    }),
+  );
+  app.get(asset.hashedPath, (c) =>
+    c.body(asset.body, 200, {
+      "content-type": asset.contentType,
+      "cache-control": "public, max-age=31536000, immutable",
+    }),
+  );
 }
 
 export default app;

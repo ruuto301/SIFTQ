@@ -110,6 +110,8 @@ function ideaComposerImageNode(item) {
     thumb.className = "idea-composer__image-thumb";
     thumb.src = item.url;
     thumb.alt = "";
+    thumb.loading = "lazy";
+    thumb.decoding = "async";
     node.appendChild(thumb);
   } else {
     var icon = document.createElement("span");
@@ -682,6 +684,7 @@ function ideaAttachmentChip(attachment) {
     thumb.src = attachment.url;
     thumb.alt = "";
     thumb.loading = "lazy";
+    thumb.decoding = "async";
     chip.appendChild(thumb);
   } else {
     var icon = document.createElement("span");
@@ -890,6 +893,8 @@ function ideaAttachmentView(attachment) {
   image.className = "idea-attachment__preview-image";
   image.src = attachment.url;
   image.alt = attachment.name;
+  image.loading = "lazy";
+  image.decoding = "async";
   image.setAttribute("data-idea-attachment-preview-image", attachment.id);
   view.appendChild(image);
   return view;
@@ -1012,6 +1017,8 @@ function ideaCardPreviewNode(note) {
     image.className = "idea-card__preview-image";
     image.src = note.preview_image;
     image.alt = "";
+    image.loading = "lazy";
+    image.decoding = "async";
     wrap.appendChild(image);
   }
   var text = document.createElement("div");
@@ -2170,6 +2177,8 @@ function ideaEditorRender(editor, text) {
     var image = document.createElement("img");
     image.setAttribute("src", src);
     image.setAttribute("alt", "");
+    image.setAttribute("loading", "lazy");
+    image.setAttribute("decoding", "async");
     image.setAttribute("data-token", "![](" + src + ")");
     fragment.appendChild(image);
     last = match.index + src.length;
@@ -2392,6 +2401,8 @@ function ideaDetailRenderImages(root, card) {
     var img = document.createElement("img");
     img.src = image.src;
     img.alt = "";
+    img.loading = "lazy";
+    img.decoding = "async";
     var remove = document.createElement("button");
     remove.type = "button";
     remove.textContent = "×";

@@ -1,102 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { D1Database, D1PreparedStatement, D1Result } from "@cloudflare/workers-types";
+import { RecordingD1Database } from "./helpers/recording-d1";
 import { createD1IdeaRepository } from "../src/repository/d1-idea-repository";
-
-type Execution = { query: string; values: readonly unknown[] };
-
-function isRow<T>(value: unknown): value is T {
-  return typeof value === "object" && value !== null;
-}
-
-function isRowArray<T>(value: unknown): value is T[] {
-  return Array.isArray(value);
-}
-
-function successResult<T>(results: T[], changes = 0): D1Result<T> {
-  return {
-    success: true,
-    results,
-    meta: {
-      duration: 0,
-      size_after: 0,
-      rows_read: 0,
-      rows_written: 0,
-      last_row_id: 0,
-      changed_db: changes > 0,
-      changes,
-    },
-  };
-}
-
-class RecordingPreparedStatement implements D1PreparedStatement {
-  values: readonly unknown[] = [];
-
-  constructor(
-    private readonly recorder: RecordingD1Database,
-    private readonly query: string,
-  ) {}
-
-  bind(...values: unknown[]): D1PreparedStatement {
-    this.values = values;
-    return this;
-  }
-
-  first<T = Record<string, unknown>>(): Promise<T | null> {
-    this.recorder.record(this.query, this.values);
-    const row = this.recorder.firstRows.shift();
-    return Promise.resolve(isRow<T>(row) ? row : null);
-  }
-
-  run<T = Record<string, unknown>>(): Promise<D1Result<T>> {
-    this.recorder.record(this.query, this.values);
-    return Promise.resolve(successResult<T>([], this.recorder.changes));
-  }
-
-  all<T = Record<string, unknown>>(): Promise<D1Result<T>> {
-    this.recorder.record(this.query, this.values);
-    const rows = this.recorder.allRows.shift();
-    return Promise.resolve(successResult<T>(isRowArray<T>(rows) ? rows : []));
-  }
-
-  raw<T = unknown[]>(_options: { columnNames: true }): Promise<[string[], ...T[]]>;
-  raw<T = unknown[]>(_options?: { columnNames?: false }): Promise<T[]>;
-  raw<T = unknown[]>(_options?: { columnNames?: boolean }): Promise<T[]> {
-    return Promise.reject(new Error("raw is not implemented in this test double"));
-  }
-}
-
-class RecordingD1Database implements D1Database {
-  readonly executions: Execution[] = [];
-  readonly allRows: unknown[] = [];
-  readonly firstRows: unknown[] = [];
-  changes = 1;
-  batchCalls = 0;
-
-  prepare(query: string): D1PreparedStatement {
-    return new RecordingPreparedStatement(this, query);
-  }
-
-  batch<T = unknown>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]> {
-    this.batchCalls += 1;
-    return Promise.all(statements.map((statement) => statement.run<T>()));
-  }
-
-  exec(): Promise<never> {
-    return Promise.reject(new Error("exec is not implemented in this test double"));
-  }
-
-  withSession(): never {
-    throw new Error("withSession is not implemented in this test double");
-  }
-
-  dump(): Promise<never> {
-    return Promise.reject(new Error("dump is not implemented in this test double"));
-  }
-
-  record(query: string, values: readonly unknown[]): void {
-    this.executions.push({ query, values: [...values] });
-  }
-}
 
 const ROW = {
   id: "note-1",
@@ -182,5 +86,86 @@ describe("D1 idea trash table moves (BDD-TM-063)", () => {
     expect(database.executions[0]?.query).toContain("FROM ideas_trash");
     expect(database.executions[0]?.query).toContain("deleted_at <= ?");
     expect(database.executions[0]?.values).toEqual(["local", "2026-01-02T00:00:00.000Z"]);
+  });
+});
+
+const IMAGE_ROW = {
+  id: "link-1",
+  note_id: "note-1",
+  owner_id: "local",
+  image_id: "image-1",
+  position: 1,
+  created_at: "2026-01-01T00:00:00.000Z",
+};
+
+const ATTACHMENT_ROW = {
+  id: "attachment-1",
+  owner_id: "local",
+  note_id: "note-1",
+  position: 1,
+  kind: "file",
+  name: "file.pdf",
+  content_type: "application/pdf",
+  bytes: 10,
+  r2_key: "attachments/local/2026-01-01/attachment-1",
+  sha256: "abc",
+  preview: "inline",
+  created_at: "2026-01-01T00:00:00.000Z",
+  deleted_at: null,
+};
+
+describe("D1 idea screen aggregate reads", () => {
+  it("reads note counts and trash counts in one query", async () => {
+    const database = new RecordingD1Database();
+    database.firstRows.push({ notes: 2, pinned: 1, unpinned: 1, trash: 3 });
+    const repository = createD1IdeaRepository(database);
+
+    const counts = await repository.counts("local");
+
+    expect(counts).toEqual({ ok: true, value: { notes: 2, pinned: 1, unpinned: 1, trash: 3 } });
+    expect(database.queryCount).toBe(1);
+    expect(database.executions[0]?.query).toContain("FROM ideas_trash");
+    expect(database.executions[0]?.values).toEqual(["local", "local"]);
+  });
+
+  it("loads images for many notes with one note_id IN query", async () => {
+    const database = new RecordingD1Database();
+    database.allRows.push([IMAGE_ROW]);
+    const repository = createD1IdeaRepository(database);
+
+    const images = await repository.listImagesByNoteIds(["note-1", "note-2"], "local");
+
+    expect(images.ok).toBe(true);
+    if (!images.ok) return;
+    expect(images.value.map((image) => image.id)).toEqual(["link-1"]);
+    expect(database.queryCount).toBe(1);
+    expect(database.executions[0]?.query).toContain("note_id IN");
+    expect(database.executions[0]?.query).toContain("LIMIT 2000");
+    expect(database.executions[0]?.values).toEqual(["local", '["note-1","note-2"]']);
+  });
+
+  it("loads attachments for many notes with one note_id IN query", async () => {
+    const database = new RecordingD1Database();
+    database.allRows.push([ATTACHMENT_ROW]);
+    const repository = createD1IdeaRepository(database);
+
+    const attachments = await repository.listAttachmentsByNoteIds(["note-1", "note-2"], "local");
+
+    expect(attachments.ok).toBe(true);
+    if (!attachments.ok) return;
+    expect(attachments.value.map((attachment) => attachment.id)).toEqual(["attachment-1"]);
+    expect(database.queryCount).toBe(1);
+    expect(database.executions[0]?.query).toContain("note_id IN");
+    expect(database.executions[0]?.query).toContain("deleted_at IS NULL");
+    expect(database.executions[0]?.values).toEqual(["local", '["note-1","note-2"]']);
+  });
+
+  it("does not query when there are no note ids", async () => {
+    const database = new RecordingD1Database();
+    const repository = createD1IdeaRepository(database);
+
+    expect(await repository.listImagesByNoteIds([], "local")).toEqual({ ok: true, value: [] });
+    expect(await repository.listAttachmentsByNoteIds([], "local")).toEqual({ ok: true, value: [] });
+    expect(database.queryCount).toBe(0);
   });
 });

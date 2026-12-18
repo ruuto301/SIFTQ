@@ -15,6 +15,8 @@ describe("DescriptionContent", () => {
 
     expect(html).toContain('class="description-image"');
     expect(html).toContain('src="/api/images/abc-123"');
+    expect(html).toContain('loading="lazy"');
+    expect(html).toContain('decoding="async"');
     expect(html).toContain("before ");
     expect(html).toContain(" after");
   });

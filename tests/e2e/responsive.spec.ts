@@ -1,4 +1,4 @@
-import { expect, installHtmxRoute, test } from "./fixtures";
+import { expect, test } from "./fixtures";
 import { createTask } from "./task-helpers";
 
 async function signIn(page: import("@playwright/test").Page) {
@@ -11,7 +11,6 @@ async function expectNoHorizontalOverflow(page: import("@playwright/test").Page)
 }
 
 test("keeps the task list and task forms usable at the responsive widths", async ({ page }) => {
-  await installHtmxRoute(page);
   await signIn(page);
 
   for (const width of [320, 360, 390, 412]) {

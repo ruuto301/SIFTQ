@@ -23,11 +23,16 @@ export interface IdeaRepository {
   purge(ids: readonly string[], owner_id: string): Promise<Result<null, IdeaRepositoryError>>;
   listExpiredTrash(owner_id: string, cutoff: string): Promise<Result<IdeaNote[], IdeaRepositoryError>>;
   listImages(note_id: string, owner_id: string): Promise<Result<IdeaImage[], IdeaRepositoryError>>;
+  listImagesByNoteIds(note_ids: readonly string[], owner_id: string): Promise<Result<IdeaImage[], IdeaRepositoryError>>;
   referencesImage(image_id: string, owner_id: string): Promise<Result<boolean, IdeaRepositoryError>>;
   insertImage(link: IdeaImage): Promise<Result<IdeaImage, IdeaRepositoryError>>;
   removeImage(id: string, owner_id: string): Promise<Result<null, IdeaRepositoryError>>;
   countImages(note_id: string, owner_id: string): Promise<Result<number, IdeaRepositoryError>>;
   listAttachments(note_id: string, owner_id: string): Promise<Result<IdeaAttachment[], IdeaRepositoryError>>;
+  listAttachmentsByNoteIds(
+    note_ids: readonly string[],
+    owner_id: string,
+  ): Promise<Result<IdeaAttachment[], IdeaRepositoryError>>;
   insertAttachment(attachment: IdeaAttachment): Promise<Result<IdeaAttachment, IdeaRepositoryError>>;
   removeAttachment(id: string, owner_id: string): Promise<Result<null, IdeaRepositoryError>>;
   countAttachments(note_id: string, owner_id: string): Promise<Result<number, IdeaRepositoryError>>;
