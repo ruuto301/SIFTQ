@@ -7,11 +7,11 @@ import { isIdeaFilter } from "../idea";
 import { ideaAttachmentsOutsideBody } from "../idea-attachment";
 import type { IdeaFilter, IdeaNoteQuery } from "../idea";
 import type { AppEnv } from "../app-env";
-import type { IdeaRepository } from "../repository/idea-repository";
+import type { IdeaBoardRepository } from "../repository/idea-board-repository";
 
 const OWNER_ID = "local";
 
-type Repository = (c: Context<AppEnv>) => IdeaRepository;
+type Repository = (c: Context<AppEnv>) => IdeaBoardRepository;
 
 function renderIdeaPage(c: Context<AppEnv>, state: IdeaState, content: JSX.Element) {
   if (c.req.header("HX-Request")) return c.html(content);
@@ -51,24 +51,14 @@ function groupByNoteId<T extends { readonly note_id: string }>(
 
 export function registerIdeaScreenRoutes(app: Hono<AppEnv>, repository: Repository) {
   app.get("/ideas", async (c) => {
-    const repositoryForRequest = repository(c);
     const filter = readFilter(c.req.query("filter"));
     const query = c.req.query("q") ?? "";
     const state: IdeaState = { filter, query };
-    const [listed, counts] = await Promise.all([
-      repositoryForRequest.list(OWNER_ID, listQuery(state)),
-      repositoryForRequest.counts(OWNER_ID),
-    ]);
-    if (!listed.ok || !counts.ok) return c.text("Internal Server Error", 500);
-    const notes = listed.value;
-    const noteIds = notes.map((note) => note.id);
-    const [listedImages, listedAttachments] = await Promise.all([
-      repositoryForRequest.listImagesByNoteIds(noteIds, OWNER_ID),
-      repositoryForRequest.listAttachmentsByNoteIds(noteIds, OWNER_ID),
-    ]);
-    if (!listedImages.ok || !listedAttachments.ok) return c.text("Internal Server Error", 500);
-    const images = groupByNoteId(listedImages.value);
-    const storedAttachments = groupByNoteId(listedAttachments.value);
+    const board = await repository(c).loadBoard(OWNER_ID, listQuery(state));
+    if (!board.ok) return c.text("Internal Server Error", 500);
+    const { notes, counts, images: listedImages, attachments: listedAttachments } = board.value;
+    const images = groupByNoteId(listedImages);
+    const storedAttachments = groupByNoteId(listedAttachments);
     // 本文が参照する添付はインライン画像として描くので、添付欄には出さない。
     const attachments = Object.fromEntries(
       notes.map((note) => [
@@ -81,7 +71,7 @@ export function registerIdeaScreenRoutes(app: Hono<AppEnv>, repository: Reposito
       state,
       <IdeasPage
         notes={notes}
-        counts={counts.value}
+        counts={counts}
         state={state}
         images={images}
         attachments={attachments}

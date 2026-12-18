@@ -1,9 +1,11 @@
 """Check the measured E2E duration against the budget ratchet.
 
 The budget lives in `eval/e2e-budget.json` and is compared to the total from the
-Playwright JSON report produced by `ci:test:e2e:measure`. The ratchet warns by
-default (`warn_only`) so a one-off slow runner does not fail the nightly run
-until the limit is proven stable.
+Playwright JSON report produced by `ci:test:e2e:measure`. It ratchets the E2E
+suite runtime, not page-transition latency; page budgets live in size-limit,
+Lighthouse CI, and the Vitest query-count gates. The ratchet warns by default
+(`warn_only`) so a one-off slow runner does not fail the nightly run until the
+limit is proven stable.
 """
 
 import argparse

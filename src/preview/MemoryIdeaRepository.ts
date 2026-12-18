@@ -3,6 +3,7 @@ import type { IdeaColor, IdeaNoteCounts, IdeaImage, IdeaNote, IdeaNoteQuery } fr
 import type { IdeaAttachment, IdeaAttachmentPreview } from "../idea-attachment";
 import { err, ok } from "../task";
 import type { Result } from "../task";
+import { loadIdeaBoard } from "../repository/idea-board-repository";
 import type { IdeaRepository, IdeaRepositoryError } from "../repository/idea-repository";
 
 export function createMemoryIdeaRepository(
@@ -16,6 +17,13 @@ export function createMemoryIdeaRepository(
   const attachments = new Map(initialAttachments.map((attachment) => [attachment.id, attachment]));
 
   return {
+    loadBoard: (owner_id, query) =>
+      loadIdeaBoard({
+        notes: () => listNotes(notes, trash, owner_id, query),
+        counts: () => countNotes(notes, trash, owner_id),
+        images: (noteIds) => listImagesByNoteIds(images, noteIds, owner_id),
+        attachments: (noteIds) => listAttachmentsByNoteIds(attachments, noteIds, owner_id),
+      }),
     list: (owner_id, query) => listNotes(notes, trash, owner_id, query),
     counts: (owner_id) => countNotes(notes, trash, owner_id),
     find: (id, owner_id) => findNote(notes, id, owner_id),

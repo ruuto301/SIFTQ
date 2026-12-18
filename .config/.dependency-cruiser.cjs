@@ -29,6 +29,13 @@ module.exports = {
       from: { path: "^src/repository/" },
       to: { path: "^src/index\\." },
     },
+    {
+      name: "idea-screen-uses-board-contract",
+      severity: "error",
+      comment: "Ideas 画面ルートは集約 API (IdeaBoardRepository) だけに依存し、per-note 取得を持つ repository へ依存しない。",
+      from: { path: "^src/routes/idea-screens\\.tsx$" },
+      to: { path: "^src/repository/(?!idea-board-repository\\.ts$)" },
+    },
   ],
   options: {
     doNotFollow: { path: "node_modules" },

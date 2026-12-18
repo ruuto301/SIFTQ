@@ -1,0 +1,23 @@
+[
+  {
+    "name": "/ideas and /tasks client JS",
+    "path": "../tmp/size-limit/client-shared.js",
+    "limit": "240 kB",
+    "brotli": false,
+    "gzip": false
+  },
+  {
+    "name": "/ds client JS",
+    "path": "../tmp/size-limit/client-ds.js",
+    "limit": "530 kB",
+    "brotli": false,
+    "gzip": false
+  },
+  {
+    "name": "client CSS",
+    "path": "../tmp/size-limit/styles.css",
+    "limit": "64 kB",
+    "brotli": false,
+    "gzip": false
+  }
+]

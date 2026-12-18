@@ -81,8 +81,29 @@ jobs:
       - name: Run E2E gate (shard ${{ matrix.shard }}/4)
         run: task -t .config/Taskfile.yml ci:test:e2e -- --shard=${{ matrix.shard }}/4
 
+  lighthouse:
+    needs: [changes]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up CI tools
+        uses: ./.github/actions/setup-ci
+        with:
+          frontend: "true"
+          playwright: "true"
+
+      - name: Prepare Chromium and local D1
+        run: task -t .config/Taskfile.yml ci:test:e2e:setup
+
+      - name: Run Lighthouse CI gate
+        run: task -t .config/Taskfile.yml ci:lighthouse
+
   merge-gate:
-    needs: [changes, fast, extended, e2e]
+    needs: [changes, fast, extended, e2e, lighthouse]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -94,7 +115,9 @@ jobs:
           echo "fast=${{ needs.fast.result }}"
           echo "extended=${{ needs.extended.result }}"
           echo "e2e=${{ needs.e2e.result }}"
+          echo "lighthouse=${{ needs.lighthouse.result }}"
           test "${{ needs.changes.result }}" = success
           test "${{ needs.fast.result }}" = success
           test "${{ needs.extended.result }}" = success
           test "${{ needs.e2e.result }}" = success
+          test "${{ needs.lighthouse.result }}" = success

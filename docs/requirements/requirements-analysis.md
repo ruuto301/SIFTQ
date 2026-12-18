@@ -59,6 +59,7 @@ Task Management MVP の振る舞いを、要求 ID、仕様 ID、BDD ID で追�
 | REQ-TM-034 | ユーザーは、スマホ（Cookie を制限するブラウザを含む）から GitHub ログインを通したい。失敗しても、その後の操作に影響してほしくない。 | screens.md |
 | REQ-TM-035 | ユーザーは、メモを書いている途中にスクリーンショットを貼り付けて、その場に画像を残したい。 | screens.md |
 | REQ-TM-036 | ユーザーは、Ideas でも DS の description と同じ操作で画像をプレビューしたい。 | screens.md |
+| REQ-TM-037 | ユーザーは、画面に表示するデータ件数が増えても待たされにくい。 | screens.md |
 ## 仕様
 
 | ID | 親要求 | 仕様 | BDD |
@@ -101,6 +102,7 @@ Task Management MVP の振る舞いを、要求 ID、仕様 ID、BDD ID で追�
 | SPEC-TM-051 | REQ-TM-036 | Ideas の詳細ダイアログと composer の本文は、DS / Tasks の description と同じ contenteditable（`data-description-editor`）で編集する。貼り付けた画像は本文中のその位置に `<img data-token>` として表示し、編集/プレビューのタブは置かない。背景色・文字色は Ideas の既存エディタ（composer / detail）に合わせる。保存値は `data-token`（`![](/api/attachments/<id>)`）を連結したテキストで、既存メモの形式を変えない。画像は従来どおり Ideas の添付 API を使い、`/api/images` へは送らない。 | BDD-TM-061 |
 | SPEC-TM-052 | REQ-TM-036 | Ideas の本文はテキストをそのまま表示し、Markdown（見出し・強調・リンク化）として整形しない。画像トークン（`![](/api/attachments/<id>)`・`![](/api/images/<id>)`・裸の `/api/attachments/<id>`・`/api/images/<id>`）だけを `<img>` としてプレビュー表示する。改行はそのまま改行で表示する。保存値の形式は変えない。 | BDD-TM-062 |
 | SPEC-TM-053 | REQ-TM-032 | Ideas の削除は `ideas` から `ideas_trash` へ移し、復元は逆に移す。どちらも `db.batch` で INSERT→DELETE の順に実行し、changes を確認して NOT_FOUND を返す。ゴミ箱のメモは `deleted_at` が30日以上前になると日次 cron で物理削除し、添付 R2・`idea_attachments`・`idea_images`・未参照の `images` BLOB を後始末する。他のアクティブメモ・ゴミ箱メモ・タスク・DS から参照中の画像 BLOB は残し、添付の個別削除でも R2 の実体を削除する。ゴミ箱画面に30日後の自動削除を案内する。 | BDD-TM-063 |
+| SPEC-TM-054 | REQ-TM-037 | `/ideas` `/tasks` `/ds` の画面ルートが実行する D1 クエリ数はデータ件数 N=1 と N=30 で変わらず、予算（`/ideas` 5、`/tasks` 2、`/ds` 1）以下とする。Ideas 画面は notes・counts・images・attachments を一括取得する契約だけを使う。 | BDD-TM-064 |
 
 BDD の ID を受け入れ基準（AC）の ID として扱い、振る舞いを正常・準正常・例外に分類する。該当が無い分類は「なし」と明示する。例外は現状なしとし、認証失敗や 5xx は専用の契約テストが担当する。期待値と因子水準は [テスト要求仕様（TRS）](trs.md) の因子表を正本とする。
 
@@ -149,6 +151,7 @@ BDD の ID を受け入れ基準（AC）の ID として扱い、振る舞いを
 | BDD-TM-061 | SPEC-TM-051 | Ideas の本文に画像を貼り付けると、タブ切替なしにその場で画像が表示され、保存後もカードと詳細で画像が見える。 | 正常 |
 | BDD-TM-062 | SPEC-TM-052 | `# 見出し` や `**強調**` が記号のまま表示され、画像トークンだけが画像として表示される。 | 正常 |
 | BDD-TM-063 | SPEC-TM-053 | メモを削除すると `ideas` から `ideas_trash` へ移り、復元で元に戻る。30日以上前のゴミ箱メモは日次 cron で添付と未参照画像を含めて物理削除され、他のメモ・タスク・DS が参照する画像 BLOB は残る。 | 正常 |
+| BDD-TM-064 | SPEC-TM-054 | `/ideas` `/tasks` `/ds` の D1 クエリ数はデータ件数 N=1 と N=30 で増えず予算以下になる。Ideas 画面は per-note の画像・添付取得を呼ばず一括 API を使う。 | 正常 |
 ## 未決事項
 
 - `Do`、`Done`、`Skipped` をユーザー表示名の正とするか、日本語表示名を正とするか。

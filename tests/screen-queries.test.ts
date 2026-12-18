@@ -24,15 +24,15 @@ function noteRow(index: number): Record<string, unknown> {
   };
 }
 
-function taskRow(): Record<string, unknown> {
+function taskRow(index = 0): Record<string, unknown> {
   return {
-    id: "task-1",
+    id: `task-${String(index).padStart(2, "0")}`,
     owner_id: "local",
-    title: "task",
+    title: `task ${index}`,
     description: "description",
     status: "do",
     working: 0,
-    order: 1,
+    order: index + 1,
     version: 1,
     created_at: "2026-01-01T00:00:00.000Z",
     updated_at: "2026-01-01T00:00:00.000Z",
@@ -77,7 +77,27 @@ async function ideasRequest(noteCount: number): Promise<{ response: Response; da
   return { response, database };
 }
 
-describe("screen D1 query counts", () => {
+async function tasksRequest(taskCount: number): Promise<{ response: Response; database: RecordingD1Database }> {
+  const database = new RecordingD1Database();
+  database.allRows.push(Array.from({ length: taskCount }, (_, index) => taskRow(index)));
+  const response = await request("/tasks", database);
+  return { response, database };
+}
+
+async function dsRequest(taskCount: number): Promise<{ response: Response; database: RecordingD1Database }> {
+  const database = new RecordingD1Database();
+  database.firstRows.push({
+    owner_id: "local",
+    content: "memo",
+    version: 1,
+    updated_at: "2026-01-01T00:00:00.000Z",
+  });
+  database.allRows.push(Array.from({ length: taskCount }, (_, index) => taskRow(index)));
+  const response = await request("/ds", database);
+  return { response, database };
+}
+
+describe("screen D1 query counts (BDD-TM-064)", () => {
   it("keeps /ideas query count constant between 1 and 30 notes and at most 5", async () => {
     const one = await ideasRequest(1);
     const thirty = await ideasRequest(30);
@@ -102,32 +122,34 @@ describe("screen D1 query counts", () => {
     expect(imageQueries[0]?.values[1]).toBe(JSON.stringify(Array.from({ length: 30 }, (_, index) => `note-${String(index).padStart(2, "0")}`)));
   });
 
-  it("uses one query for the /tasks list and task detail", async () => {
-    const listDatabase = new RecordingD1Database();
-    listDatabase.allRows.push([taskRow()]);
-    const list = await request("/tasks", listDatabase);
-    expect(list.status).toBe(200);
-    expect(list.headers.get("cache-control")).toBe("private, no-store");
-    expect(listDatabase.queryCount).toBe(1);
+  it("keeps /tasks query count constant between 1 and 30 tasks and within budget", async () => {
+    const one = await tasksRequest(1);
+    const thirty = await tasksRequest(30);
 
-    const detailDatabase = new RecordingD1Database();
-    detailDatabase.firstRows.push(taskRow());
-    const detail = await request("/tasks/task-1", detailDatabase);
-    expect(detail.status).toBe(200);
-    expect(detailDatabase.queryCount).toBe(1);
+    expect(one.response.status).toBe(200);
+    expect(thirty.response.status).toBe(200);
+    expect(thirty.response.headers.get("cache-control")).toBe("private, no-store");
+    expect(await thirty.response.text()).toContain("task 0");
+    expect(thirty.database.queryCount).toBe(one.database.queryCount);
+    expect(thirty.database.queryCount).toBeLessThanOrEqual(2);
   });
 
-  it("uses one query for /ds", async () => {
+  it("uses one query for task detail", async () => {
     const database = new RecordingD1Database();
-    database.firstRows.push({
-      owner_id: "local",
-      content: "memo",
-      version: 1,
-      updated_at: "2026-01-01T00:00:00.000Z",
-    });
-    const response = await request("/ds", database);
+    database.firstRows.push(taskRow());
+    const response = await request("/tasks/task-00", database);
 
     expect(response.status).toBe(200);
     expect(database.queryCount).toBe(1);
+  });
+
+  it("keeps /ds query count constant between 1 and 30 tasks and within budget", async () => {
+    const one = await dsRequest(1);
+    const thirty = await dsRequest(30);
+
+    expect(one.response.status).toBe(200);
+    expect(thirty.response.status).toBe(200);
+    expect(thirty.database.queryCount).toBe(one.database.queryCount);
+    expect(thirty.database.queryCount).toBeLessThanOrEqual(1);
   });
 });

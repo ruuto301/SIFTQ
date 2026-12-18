@@ -234,6 +234,23 @@ describe("Ideas page", () => {
     expect(body).toContain(">Ideas<");
   });
 
+  it("loads the board without calling per-note image or attachment APIs (BDD-TM-064)", async () => {
+    const forbidden = createMemoryIdeaRepository();
+    const guarded: IdeaRepository = {
+      ...forbidden,
+      listImages: () => Promise.reject(new Error("per-note listImages must not be called by the screen")),
+      listAttachments: () => Promise.reject(new Error("per-note listAttachments must not be called by the screen")),
+    };
+    const original = repo;
+    repo = guarded;
+    try {
+      const response = await request("/ideas");
+      expect(response.status).toBe(200);
+    } finally {
+      repo = original;
+    }
+  });
+
   it("filters the rendered cards through query params", async () => {
     await createNote("Alpha", "hidden", "blue");
     await createNote("Beta", "shown", "red");
