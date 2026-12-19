@@ -115,7 +115,7 @@ export const IDEA_CSS = `
   gap: 16px;
   margin: 0 auto;
   max-width: none;
-  padding: 24px 24px 48px;
+  padding: 24px 16px 48px;
   width: 100%;
 }
 
@@ -1511,6 +1511,10 @@ export const IDEA_CSS = `
   .idea-content {
     max-width: none;
     padding: 16px;
+  }
+
+  .idea-composer {
+    max-width: none;
   }
 
   .idea-search input[type="search"] {

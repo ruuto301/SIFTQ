@@ -184,6 +184,12 @@ test("keeps the Ideas layout full width with a topbar drawer on mobile (Issue #8
   await page.locator("[data-idea-sidebar-close]").click();
   await expect(page.locator("[data-idea-sidebar-backdrop]")).toBeHidden();
   await expect.poll(async () => (await page.locator("[data-idea-sidebar]").boundingBox())?.x ?? 0).toBeLessThan(0);
+
+  await page.setViewportSize({ width: 768, height: 960 });
+  const tabletComposer = await boxOf(page, "[data-idea-composer]");
+  const tabletGrid = await boxOf(page, "[data-idea-grid]");
+  expect(tabletComposer.width).toBeGreaterThan(600);
+  expectSameHorizontalEdges(tabletComposer, tabletGrid);
 });
 
 test("switches the Ideas layout at 60rem and omits its search on Tasks and DS (Issue #843)", async ({ page }) => {

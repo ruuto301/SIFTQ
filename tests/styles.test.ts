@@ -132,6 +132,7 @@ describe("Ideas Keep layout styles (Issue #843, #847)", () => {
     expect(preview).toContain("text-decoration: none;");
     const previewHover = cssBlock(/(?:^|\n)\.idea-card__preview:hover,\s*\n?\.idea-card__preview:focus-visible \{[^}]*\}/);
     expect(previewHover).toContain("background:");
+    expect(STYLES_CSS).toMatch(/@media \(width < 60rem\) \{[\s\S]*\.idea-composer \{\s*max-width: none;\s*\}/);
   });
 });
 

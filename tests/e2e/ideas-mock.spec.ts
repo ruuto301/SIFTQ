@@ -174,6 +174,8 @@ test("uses full-width content, a centered composer, and 240px masonry columns (B
 
   await page.setViewportSize({ width: 1024, height: 1080 });
   await expect.poll(async () => (await gridMetrics(page)).columns).toBe(3);
+  await page.setViewportSize({ width: 1009, height: 1080 });
+  await expect.poll(async () => (await gridMetrics(page)).columns).toBe(3);
   await page.setViewportSize({ width: 390, height: 1080 });
   await expect.poll(async () => (await gridMetrics(page)).columns).toBe(1);
   const mobile = await gridMetrics(page);
