@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures";
 import { signIn } from "./task-helpers";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 async function gotoIdeas(page: Page): Promise<void> {
   await signIn(page);
@@ -205,6 +205,90 @@ test("fetches and shows a link preview when saving a memo (BDD-TM-054)", async (
   await expect(page.locator("[data-idea-detail-dialog]")).toBeHidden();
 });
 
+async function createPreviewCard(page: Page, title: string): Promise<Locator> {
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Z4+8AAAAASUVORK5CYII=", "base64");
+  await page.context().route("https://example.com/**", async (route) => {
+    if (new URL(route.request().url()).pathname.endsWith(".png")) {
+      await route.fulfill({ status: 200, contentType: "image/png", body: png });
+      return;
+    }
+    await route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>external</title>" });
+  });
+  await page.route("**/api/ideas/notes/*/preview", async (route) => {
+    const parts = new URL(route.request().url()).pathname.split("/");
+    const id = decodeURIComponent(parts[4] ?? "");
+    const now = new Date().toISOString();
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        id,
+        owner_id: "local",
+        title,
+        body: "https://example.com/article",
+        color: "default",
+        pinned: false,
+        created_at: now,
+        updated_at: now,
+        deleted_at: null,
+        preview_title: "Example post",
+        preview_description: "説明",
+        preview_domain: "example.com",
+        preview_image: "https://example.com/thumb.png",
+        preview_fetched_at: now,
+      }),
+    });
+  });
+
+  await page.locator("[data-idea-composer-trigger]").click();
+  const composer = page.locator("[data-idea-composer]");
+  await composer.getByLabel("メモのタイトル").fill(title);
+  await composer.getByLabel("メモの本文").fill("https://example.com/article");
+  await composer.locator("[data-idea-composer-close]").click();
+  const preview = page.locator(".idea-card").filter({ hasText: title }).locator("[data-idea-preview]");
+  await expect(preview).toBeVisible();
+  return preview;
+}
+
+async function expectExternalPopup(page: Page, click: () => Promise<void>): Promise<void> {
+  const popupPromise = page.waitForEvent("popup");
+  await click();
+  const popup = await popupPromise;
+  await popup.waitForLoadState("domcontentloaded");
+  expect(popup.url()).toBe("https://example.com/article");
+  await expect(page.locator("[data-idea-detail-dialog]")).toBeHidden();
+  await popup.close();
+}
+
+test("opens the external link from anywhere on a preview card without opening detail (BDD-TM-054)", async ({ page }) => {
+  await gotoIdeas(page);
+  const title = `preview link ${Date.now()}`;
+  const preview = await createPreviewCard(page, title);
+  await expect(preview).toHaveJSProperty("tagName", "A");
+  await expect(preview).toHaveAttribute("href", "https://example.com/article");
+  await expect(preview).toHaveAttribute("target", "_blank");
+  await expect(preview).toHaveAttribute("rel", "noopener noreferrer nofollow");
+  await expect(preview.locator("a")).toHaveCount(0);
+  await expect(preview.locator(".idea-card__link")).toHaveJSProperty("tagName", "SPAN");
+  const image = preview.locator(".idea-card__preview-image");
+  await expect(image).toBeVisible();
+  await expect.poll(() => image.evaluate((element) => {
+    if (!(element instanceof HTMLImageElement)) throw new Error("preview image is not an image");
+    return element.complete && element.naturalWidth > 0;
+  })).toBe(true);
+
+  const backgroundBefore = await preview.evaluate((element) => getComputedStyle(element).backgroundColor);
+  await preview.hover();
+  await expect.poll(() => preview.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe(backgroundBefore);
+
+  const previewBox = await preview.boundingBox();
+  if (previewBox === null) throw new Error("preview is missing");
+  await expectExternalPopup(page, () => image.click());
+  await expectExternalPopup(page, () => preview.locator(".idea-card__preview-title").click());
+  await expectExternalPopup(page, () => preview.locator(".idea-card__preview-description").click());
+  await expectExternalPopup(page, () => preview.click({ position: { x: 76, y: previewBox.height / 2 } }));
+});
+
 test("filters instantly as you type without reload and keeps the query after saving (BDD-TM-037)", async ({ page }) => {
   await gotoIdeas(page);
   const prefix = `search ${Date.now()}`;
@@ -272,7 +356,7 @@ test("selects multiple cards and applies bulk color, pin, and trash actions (BDD
   await expect(page.locator(".idea-card")).toHaveCount(2);
 });
 
-test("keeps long cards untruncated in masonry and hides the removed filter chips (BDD-TM-050)", async ({ page }) => {
+test("clamps long card bodies at 400px in masonry and hides the removed filter chips (BDD-TM-050)", async ({ page }) => {
   await gotoIdeas(page);
   const prefix = `masonry ${Date.now()}`;
   const longTitle = `${prefix} long`;
@@ -283,12 +367,27 @@ test("keeps long cards untruncated in masonry and hides the removed filter chips
   const card = page.locator(".idea-card").filter({ hasText: longTitle });
   await expect(card).toHaveCount(1);
   const body = card.locator(".idea-card__body");
-  const metrics = await body.evaluate((element) => ({
-    height: element.getBoundingClientRect().height,
-    maxHeight: getComputedStyle(element).maxHeight,
-  }));
-  expect(metrics.maxHeight).toBe("none");
-  expect(metrics.height).toBeGreaterThan(336);
+  const metrics = await body.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      height: element.getBoundingClientRect().height,
+      maxHeight: style.maxHeight,
+      overflow: style.overflow,
+      lineClamp: style.getPropertyValue("-webkit-line-clamp"),
+    };
+  });
+  expect(metrics.maxHeight).toBe("400px");
+  expect(metrics.overflow).toBe("hidden");
+  expect(metrics.lineClamp).toBe("18");
+  expect(metrics.height).toBeLessThanOrEqual(400);
+  expect(metrics.height).toBeGreaterThan(300);
+
+  await body.click();
+  const dialog = page.locator("[data-idea-detail-dialog]");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator("[data-idea-detail-body]")).toHaveValue(/行 80/);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
 
   await expect(page.locator("[data-idea-chips]")).toHaveCount(0);
   await expect(page.locator("[data-idea-color-filter]")).toHaveCount(0);

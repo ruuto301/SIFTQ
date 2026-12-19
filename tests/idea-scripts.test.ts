@@ -43,6 +43,16 @@ describe("Ideas browser script", () => {
     expect(IDEA_SCRIPT).not.toContain("data-idea-chips");
   });
 
+  it("centers fixed 240px masonry columns and makes the preview root an external link", () => {
+    expect(IDEA_SCRIPT).toContain("var cardWidth = 240;");
+    expect(IDEA_SCRIPT).toContain("var gap = 16;");
+    expect(IDEA_SCRIPT).toContain("Math.max(0, (width - usedWidth) / 2)");
+    expect(IDEA_SCRIPT).toContain('var wrap = document.createElement("a");');
+    expect(IDEA_SCRIPT).toContain('var link = document.createElement("span");');
+    expect(IDEA_SCRIPT).toContain('wrap.setAttribute("data-idea-link", "");');
+    expect(IDEA_SCRIPT).toContain('target.closest("button, a, input');
+  });
+
   it("auto-fetches the link preview when the detail dialog opens", () => {
     expect(IDEA_SCRIPT).toContain("ideaDetailFetchPreview(card)");
     expect(IDEA_SCRIPT).toContain('"/preview", { method: "POST" }');

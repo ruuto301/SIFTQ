@@ -146,11 +146,12 @@ test("lays out the Ideas search, sidebar, and content column like Keep on deskto
   expect(head.height).toBeLessThan(60);
   expect(filters.y).toBeLessThan(sidebar.y + 120);
   expect(filters.height).toBeLessThan(240);
-  expect(content.width).toBeLessThanOrEqual(1120);
+  expect(content.width).toBeGreaterThan(1120);
   const mainLeft = sidebar.x + sidebar.width;
   expect(content.x).toBeGreaterThanOrEqual(mainLeft);
   expect(Math.abs((content.x - mainLeft) - (viewport.width - (content.x + content.width)))).toBeLessThanOrEqual(2);
-  expectSameHorizontalEdges(composer, grid);
+  expect(Math.abs(composer.width - 600)).toBeLessThanOrEqual(1);
+  expect(Math.abs(composer.x + composer.width / 2 - (grid.x + grid.width / 2))).toBeLessThanOrEqual(1);
 });
 
 test("keeps the Ideas layout full width with a topbar drawer on mobile (Issue #843)", async ({ page }) => {
@@ -202,7 +203,7 @@ test("switches the Ideas layout at 60rem and omits its search on Tasks and DS (I
       await expect(page.locator("[data-idea-sidebar-toggle]")).toBeHidden();
       expect(sidebar.x).toBe(0);
       expect(content.x).toBeGreaterThanOrEqual(sidebar.width);
-      expect(content.width).toBeLessThanOrEqual(1120);
+      expect(Math.abs(content.x + content.width - width)).toBeLessThanOrEqual(2);
     }
     await expectNoHorizontalOverflow(page);
   }

@@ -29,7 +29,8 @@ describe("client asset registry", () => {
     const stylesheet = CLIENT_ASSETS.find((asset) => asset.path === "/styles.css");
     expect(stylesheet?.body).toContain(".topbar-ideas");
     expect(stylesheet?.body).toContain(".idea-content");
-    expect(stylesheet?.body).toContain("max-width: 1120px;");
+    expect(stylesheet?.body).toContain("max-width: none;");
+    expect(stylesheet?.body).toContain("max-width: 600px;");
     expect(stylesheet?.body).toContain("grid-template-columns: 220px minmax(0, 1fr);");
   });
 

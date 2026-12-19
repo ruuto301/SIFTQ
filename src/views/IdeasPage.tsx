@@ -471,11 +471,6 @@ function hasIdeaPreview(note: IdeaNote): boolean {
 function IdeaCardPreview({ note }: { readonly note: IdeaNote }) {
   const url = extractIdeaPreviewUrl(`${note.title}\n${note.body}`);
   if (url === null) return null;
-  const link = (
-    <a class="idea-card__link" href={url} target="_blank" rel="noopener noreferrer nofollow" data-idea-link>
-      {ideaPreviewDomain(note, url)}
-    </a>
-  );
   if (!hasIdeaPreview(note)) {
     return (
       <p class="idea-card__plain-link">
@@ -486,7 +481,14 @@ function IdeaCardPreview({ note }: { readonly note: IdeaNote }) {
     );
   }
   return (
-    <div class="idea-card__preview" data-idea-preview>
+    <a
+      class="idea-card__preview"
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer nofollow"
+      data-idea-preview
+      data-idea-link
+    >
       {note.preview_image === null ? null : (
         <img
           class="idea-card__preview-image"
@@ -498,13 +500,13 @@ function IdeaCardPreview({ note }: { readonly note: IdeaNote }) {
         />
       )}
       <div class="idea-card__preview-text">
-        {link}
+        <span class="idea-card__link">{ideaPreviewDomain(note, url)}</span>
         {note.preview_title === null ? null : <p class="idea-card__preview-title">{note.preview_title}</p>}
         {note.preview_description === null ? null : (
           <p class="idea-card__preview-description">{note.preview_description}</p>
         )}
       </div>
-    </div>
+    </a>
   );
 }
 

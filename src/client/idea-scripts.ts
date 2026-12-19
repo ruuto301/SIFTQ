@@ -1009,9 +1009,13 @@ function ideaCardPreviewNode(note) {
   if (url === null) return null;
   var hasMetadata = !!(note.preview_title || note.preview_image || note.preview_description || note.preview_domain);
   if (!hasMetadata) return ideaPlainLinkNode(note, url);
-  var wrap = document.createElement("div");
+  var wrap = document.createElement("a");
   wrap.className = "idea-card__preview";
+  wrap.href = url;
+  wrap.target = "_blank";
+  wrap.rel = "noopener noreferrer nofollow";
   wrap.setAttribute("data-idea-preview", "");
+  wrap.setAttribute("data-idea-link", "");
   if (note.preview_image) {
     var image = document.createElement("img");
     image.className = "idea-card__preview-image";
@@ -1023,12 +1027,8 @@ function ideaCardPreviewNode(note) {
   }
   var text = document.createElement("div");
   text.className = "idea-card__preview-text";
-  var link = document.createElement("a");
+  var link = document.createElement("span");
   link.className = "idea-card__link";
-  link.href = url;
-  link.target = "_blank";
-  link.rel = "noopener noreferrer nofollow";
-  link.setAttribute("data-idea-link", "");
   link.textContent = ideaPreviewDomain(note, url);
   text.appendChild(link);
   if (note.preview_title) {
@@ -1164,24 +1164,27 @@ function ideaLayoutMasonry() {
     return;
   }
   var gap = 16;
-  var minWidth = 220;
+  var cardWidth = 240;
   var width = grid.clientWidth || grid.getBoundingClientRect().width;
-  if (!width || width <= 0) width = minWidth;
-  var columns = Math.max(1, Math.floor((width + gap) / (minWidth + gap)));
-  var columnWidth = (width - gap * (columns - 1)) / columns;
+  if (!width || width <= 0) width = cardWidth;
+  var columns = Math.max(1, Math.floor((width + gap) / (cardWidth + gap)));
+  var singleColumn = columns === 1;
+  var usedWidth = singleColumn ? width : columns * cardWidth + gap * (columns - 1);
+  var offset = singleColumn ? 0 : Math.max(0, (width - usedWidth) / 2);
+  var widths = singleColumn ? width : cardWidth;
   var heights = [];
   for (var index = 0; index < columns; index += 1) heights.push(0);
   cards.forEach(function (card) {
     card.style.position = "absolute";
     card.style.margin = "0";
-    card.style.width = columnWidth + "px";
+    card.style.width = widths + "px";
   });
   cards.forEach(function (card) {
     var column = 0;
     for (var index = 1; index < columns; index += 1) {
       if (heights[index] < heights[column]) column = index;
     }
-    card.style.left = Math.round(column * (columnWidth + gap)) + "px";
+    card.style.left = singleColumn ? "0px" : Math.round(offset + column * (cardWidth + gap)) + "px";
     card.style.top = Math.round(heights[column]) + "px";
     heights[column] += card.offsetHeight + gap;
   });
