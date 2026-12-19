@@ -1,5 +1,6 @@
 import { expect, test } from "./fixtures";
 import { signIn } from "./task-helpers";
+import type { Page } from "@playwright/test";
 
 test("hides the removed filter panel and keeps the new memo button and agreed wording (BDD-TM-037)", async ({ page }) => {
   await signIn(page);
@@ -113,7 +114,33 @@ test("has no label controls (BDD-TM-047)", async ({ page }) => {
   await expect(page.getByText("新しいラベル")).toHaveCount(0);
 });
 
-test("caps the content width and uses masonry columns (BDD-TM-050)", async ({ page }) => {
+type GridMetrics = {
+  readonly columns: number;
+  readonly minWidth: number;
+  readonly maxWidth: number;
+  readonly leftGap: number;
+  readonly rightGap: number;
+  readonly gridWidth: number;
+};
+
+async function gridMetrics(page: Page): Promise<GridMetrics> {
+  return page.locator(".idea-grid").evaluate((element) => {
+    const grid = element.getBoundingClientRect();
+    const cards = Array.from(element.querySelectorAll(".idea-card")).map((card) => card.getBoundingClientRect());
+    const lefts = new Set(cards.map((card) => Math.round(card.left)));
+    const widths = cards.map((card) => card.width);
+    return {
+      columns: lefts.size,
+      minWidth: Math.min(...widths),
+      maxWidth: Math.max(...widths),
+      leftGap: Math.min(...cards.map((card) => card.left)) - grid.left,
+      rightGap: grid.right - Math.max(...cards.map((card) => card.right)),
+      gridWidth: grid.width,
+    };
+  });
+}
+
+test("uses full-width content, a centered composer, and 240px masonry columns (BDD-TM-050)", async ({ page }) => {
   await signIn(page);
   const prefix = `masonry ${Date.now()}`;
   await page.evaluate(async (name) => {
@@ -127,27 +154,32 @@ test("caps the content width and uses masonry columns (BDD-TM-050)", async ({ pa
   }, prefix);
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto(`/ideas?q=${encodeURIComponent(prefix)}`);
+  await expect(page.locator("[data-idea-page]")).toHaveAttribute("data-idea-initialized", "true");
 
   const contentBox = await page.locator(".idea-content").boundingBox();
   if (contentBox === null) throw new Error("the content column is missing");
-  expect(contentBox.width).toBeLessThanOrEqual(1120);
-  const pageBox = await page.locator(".page--idea").boundingBox();
-  if (pageBox === null) throw new Error("the page is missing");
-  expect(pageBox.width).toBeGreaterThan(1400);
+  expect(contentBox.width).toBeGreaterThan(1400);
+  const composerBox = await page.locator("[data-idea-composer]").boundingBox();
+  const gridBox = await page.locator("[data-idea-grid]").boundingBox();
+  if (composerBox === null || gridBox === null) throw new Error("the composer or grid is missing");
+  expect(Math.abs(composerBox.width - 600)).toBeLessThanOrEqual(1);
+  expect(Math.abs(composerBox.x + composerBox.width / 2 - (gridBox.x + gridBox.width / 2))).toBeLessThanOrEqual(1);
 
-  const columnsAt = async (width: number) => {
-    await page.setViewportSize({ width, height: 1080 });
-    await expect
-      .poll(() =>
-        page.locator(".idea-grid").evaluate((el) => {
-          const lefts = new Set(
-            Array.from(el.querySelectorAll(".idea-card")).map((card) => Math.round(card.getBoundingClientRect().left)),
-          );
-          return lefts.size;
-        }),
-      )
-      .toBe(width >= 1920 ? 4 : 3);
-  };
-  await columnsAt(1920);
-  await columnsAt(1024);
+  await expect.poll(async () => (await gridMetrics(page)).columns).toBe(6);
+  const desktop = await gridMetrics(page);
+  expect(Math.abs(desktop.minWidth - 240)).toBeLessThanOrEqual(1);
+  expect(Math.abs(desktop.maxWidth - 240)).toBeLessThanOrEqual(1);
+  expect(Math.abs(desktop.leftGap - desktop.rightGap)).toBeLessThanOrEqual(2);
+  expect(Math.abs(desktop.gridWidth - desktop.leftGap - desktop.rightGap - 1520)).toBeLessThanOrEqual(2);
+
+  await page.setViewportSize({ width: 1024, height: 1080 });
+  await expect.poll(async () => (await gridMetrics(page)).columns).toBe(3);
+  await page.setViewportSize({ width: 1009, height: 1080 });
+  await expect.poll(async () => (await gridMetrics(page)).columns).toBe(3);
+  await page.setViewportSize({ width: 390, height: 1080 });
+  await expect.poll(async () => (await gridMetrics(page)).columns).toBe(1);
+  const mobile = await gridMetrics(page);
+  expect(mobile.minWidth).toBeGreaterThanOrEqual(mobile.gridWidth - 1);
+  expect(mobile.leftGap).toBeLessThanOrEqual(1);
+  expect(mobile.rightGap).toBeLessThanOrEqual(1);
 });

@@ -78,24 +78,6 @@ describe("styles regression guards", () => {
     expect(snackbar).not.toContain("bottom:");
   });
 
-  it("gives the Ideas content column an independent centered max width (Issue #843)", () => {
-    const page = cssBlock(/(?:^|\n)\.page--idea \{[^}]*\}/);
-    expect(page).not.toContain("max-width: 1400px;");
-    const content = cssBlock(/(?:^|\n)\.idea-content \{[^}]*\}/);
-    expect(content).toContain("max-width: 1120px;");
-    expect(content).toContain("margin: 0 auto;");
-    const topbarIdeas = cssBlock(/(?:^|\n)\.topbar-ideas \{[^}]*\}/);
-    expect(topbarIdeas).toContain("display: flex;");
-    const layout = cssBlock(/(?:^|\n)\.idea-layout \{[^}]*\}/);
-    expect(layout).toContain("display: grid;");
-    expect(layout).toContain("grid-template-columns: 220px minmax(0, 1fr);");
-    const sidebar = cssBlock(/(?:^|\n)\.idea-sidebar \{[^}]*\}/);
-    expect(sidebar).toContain("align-content: start;");
-    const colors = cssBlock(/(?:^|\n)\.idea-bulk-bar__colors \{[^}]*\}/);
-    expect(colors).toContain("flex-wrap: wrap;");
-    expect(STYLES_CSS).toContain(".topbar--ideas .nav");
-  });
-
   it("keeps the mobile bulk-action buttons content-sized with a uniform height (Issue #810)", () => {
     const buttons = cssBlock(/(?:^|\n) {2}\.task-bulk-actions \.button \{([^}]*)\}/);
     expect(buttons).toContain("height: 40px;");
@@ -108,6 +90,49 @@ describe("styles regression guards", () => {
     expect(menu).toContain("left: 0;");
     expect(menu).toContain("right: auto;");
     expect(menu).toContain("max-width: calc(100vw - 24px);");
+  });
+});
+
+describe("Ideas Keep layout styles (Issue #843, #847)", () => {
+  it("gives Ideas full-width content and a centered composer (Issue #843, #847)", () => {
+    const page = cssBlock(/(?:^|\n)\.page--idea \{[^}]*\}/);
+    expect(page).not.toContain("max-width: 1400px;");
+    const content = cssBlock(/(?:^|\n)\.idea-content \{[^}]*\}/);
+    expect(content).toContain("max-width: none;");
+    expect(content).not.toContain("max-width: 1120px;");
+    expect(content).toContain("margin: 0 auto;");
+    const composer = cssBlock(/(?:^|\n)\.idea-composer \{[^}]*\}/);
+    expect(composer).toContain("margin: 0 auto;");
+    expect(composer).toContain("max-width: 600px;");
+    expect(composer).toContain("width: 100%;");
+    const topbarIdeas = cssBlock(/(?:^|\n)\.topbar-ideas \{[^}]*\}/);
+    expect(topbarIdeas).toContain("display: flex;");
+    const layout = cssBlock(/(?:^|\n)\.idea-layout \{[^}]*\}/);
+    expect(layout).toContain("display: grid;");
+    expect(layout).toContain("grid-template-columns: 220px minmax(0, 1fr);");
+    const sidebar = cssBlock(/(?:^|\n)\.idea-sidebar \{[^}]*\}/);
+    expect(sidebar).toContain("align-content: start;");
+    const colors = cssBlock(/(?:^|\n)\.idea-bulk-bar__colors \{[^}]*\}/);
+    expect(colors).toContain("flex-wrap: wrap;");
+    expect(STYLES_CSS).toContain(".topbar--ideas .nav");
+  });
+
+  it("clamps Idea card bodies and styles the full-card preview link (Issue #847)", () => {
+    const body = cssBlock(/(?:^|\n)\.idea-card__body \{[^}]*\}/);
+    expect(body).toContain("display: -webkit-box;");
+    expect(body).toContain("-webkit-box-orient: vertical;");
+    expect(body).toContain("-webkit-line-clamp: 18;");
+    expect(body).toContain("max-height: 400px;");
+    expect(body).toContain("overflow: hidden;");
+    const card = cssBlock(/(?:^|\n)\.idea-card \{[^}]*\}/);
+    expect(card).not.toContain("overflow: hidden;");
+    const preview = cssBlock(/(?:^|\n)\.idea-card__preview \{[^}]*\}/);
+    expect(preview).toContain("color: inherit;");
+    expect(preview).toContain("cursor: pointer;");
+    expect(preview).toContain("text-decoration: none;");
+    const previewHover = cssBlock(/(?:^|\n)\.idea-card__preview:hover,\s*\n?\.idea-card__preview:focus-visible \{[^}]*\}/);
+    expect(previewHover).toContain("background:");
+    expect(STYLES_CSS).toMatch(/@media \(width < 60rem\) \{[\s\S]*\.idea-composer \{\s*max-width: none;\s*\}/);
   });
 });
 

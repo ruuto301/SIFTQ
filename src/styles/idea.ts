@@ -114,8 +114,8 @@ export const IDEA_CSS = `
   display: grid;
   gap: 16px;
   margin: 0 auto;
-  max-width: 1120px;
-  padding: 24px 24px 48px;
+  max-width: none;
+  padding: 24px 16px 48px;
   width: 100%;
 }
 
@@ -168,6 +168,9 @@ export const IDEA_CSS = `
   border: 2px solid #1f1f1f;
   border-radius: 8px;
   box-shadow: 0 1px 3px rgb(0 0 0 / 8%);
+  margin: 0 auto;
+  max-width: 600px;
+  width: 100%;
 }
 
 .idea-composer__collapsed {
@@ -495,7 +498,7 @@ export const IDEA_CSS = `
   padding: 38px 14px 42px;
   position: absolute;
   vertical-align: top;
-  width: 220px;
+  width: 240px;
 }
 
 .idea-card.is-selected {
@@ -609,12 +612,17 @@ export const IDEA_CSS = `
 }
 
 .idea-card__body {
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 18;
   color: #555555;
+  display: -webkit-box;
   font-size: 14px;
   line-height: 1.55;
   margin: 8px 0 0;
+  max-height: 400px;
   min-height: 1.55em;
   outline: 0;
+  overflow: hidden;
   padding-right: 4px;
   white-space: pre-wrap;
   word-break: break-word;
@@ -682,10 +690,18 @@ export const IDEA_CSS = `
 }
 
 .idea-card__preview {
+  color: inherit;
+  cursor: pointer;
   display: grid;
   gap: 8px;
   grid-template-columns: 72px minmax(0, 1fr);
   margin-top: 8px;
+  text-decoration: none;
+}
+
+.idea-card__preview:hover,
+.idea-card__preview:focus-visible {
+  background: #ffffff26;
 }
 
 .idea-card__preview-image {
@@ -1495,6 +1511,10 @@ export const IDEA_CSS = `
   .idea-content {
     max-width: none;
     padding: 16px;
+  }
+
+  .idea-composer {
+    max-width: none;
   }
 
   .idea-search input[type="search"] {

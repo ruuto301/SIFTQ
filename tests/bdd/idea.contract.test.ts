@@ -461,8 +461,15 @@ describe("Ideas link preview API", () => {
     );
 
     const rendered = await (await request("/ideas")).text();
-    expect(rendered).toContain("data-idea-preview");
-    expect(rendered).toContain("data-idea-link");
+    const preview = /<a[^>]*class="idea-card__preview"[^>]*>[\s\S]*?<\/a>/.exec(rendered)?.[0] ?? "";
+    expect(preview).not.toBe("");
+    expect(preview).toContain('href="https://example.com/post"');
+    expect(preview).toContain('target="_blank"');
+    expect(preview).toContain('rel="noopener noreferrer nofollow"');
+    expect(preview).toContain("data-idea-preview");
+    expect(preview).toContain("data-idea-link");
+    expect(preview).toContain('<span class="idea-card__link">example.com</span>');
+    expect(preview.match(/<a /g) ?? []).toHaveLength(1);
   });
 
   it("rejects a note without a URL and a note with a local URL", async () => {
@@ -676,14 +683,19 @@ describe("Ideas without labels (BDD-TM-047)", () => {
   });
 });
 
-describe("Ideas maximum width (BDD-TM-050)", () => {
-  it("caps the content column independently and packs cards in masonry columns", async () => {
+describe("Ideas Keep layout (BDD-TM-050)", () => {
+  it("uses full-width content, a centered composer, fixed masonry columns, and clamped card bodies", async () => {
     const css = await (await request("/styles.css")).text();
 
     expect(css).not.toMatch(/\.page--idea\s*\{[^}]*max-width: 1400px/);
-    expect(css).toMatch(/\.idea-content\s*\{[^}]*max-width: 1120px/);
+    expect(css).toMatch(/\.idea-content\s*\{[^}]*max-width: none/);
+    expect(css).not.toMatch(/\.idea-content\s*\{[^}]*max-width: 1120px/);
+    expect(css).toMatch(/\.idea-composer\s*\{[^}]*max-width: 600px/);
+    expect(css).toMatch(/\.idea-composer\s*\{[^}]*margin: 0 auto/);
     expect(css).toMatch(/\.idea-grid\s*\{[^}]*position: relative/);
-    expect(css).not.toMatch(/\.idea-card__body\s*\{[^}]*max-height: 336px/);
+    expect(css).toMatch(/\.idea-card__body\s*\{[^}]*max-height: 400px/);
+    expect(css).toMatch(/\.idea-card__body\s*\{[^}]*-webkit-line-clamp: 18/);
+    expect(css).not.toMatch(/\.idea-card\s*\{[^}]*overflow: hidden/);
     expect(css).not.toContain("columns: 3;");
     expect(css).not.toContain("columns: 4;");
   });
