@@ -117,6 +117,18 @@ describe("Ideas Keep layout styles (Issue #843, #847)", () => {
     expect(STYLES_CSS).toContain(".topbar--ideas .nav");
   });
 
+  it("widens the Ideas sidebar, content padding, and search max width on wide screens (Issue #849)", () => {
+    const wide = STYLES_CSS.match(/@media \(width >= 80rem\) \{[\s\S]*?\n\}/)?.[0] ?? "";
+    expect(wide).toContain(".idea-layout {");
+    expect(wide).toContain("grid-template-columns: 280px minmax(0, 1fr);");
+    expect(wide).toContain(".idea-content {");
+    expect(wide).toContain("padding: 24px 48px 48px;");
+
+    const topbarIdeas = cssBlock(/(?:^|\n)\.topbar-ideas \{[^}]*\}/);
+    expect(topbarIdeas).toContain("flex: 1 1 260px;");
+    expect(topbarIdeas).toContain("max-width: 720px;");
+  });
+
   it("clamps Idea card bodies and styles the full-card preview link (Issue #847)", () => {
     const body = cssBlock(/(?:^|\n)\.idea-card__body \{[^}]*\}/);
     expect(body).toContain("display: -webkit-box;");

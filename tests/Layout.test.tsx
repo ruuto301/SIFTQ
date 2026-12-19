@@ -36,7 +36,9 @@ describe("Layout", () => {
     expect(ideasHtml).toContain('class="topbar topbar--ideas"');
     const header = ideasHtml.slice(ideasHtml.indexOf("<header"), ideasHtml.indexOf("</header>"));
     expect(header).toContain("data-idea-search");
-    expect(ideasHtml.indexOf("data-idea-search")).toBeLessThan(ideasHtml.indexOf("<nav"));
+    const searchIndex = header.indexOf("data-idea-search");
+    expect(searchIndex).toBeGreaterThan(header.indexOf("<nav"));
+    expect(searchIndex).toBeLessThan(header.indexOf("topbar-actions"));
   });
 
   it("orders the primary nav as Ideas, Tasks, DS", () => {

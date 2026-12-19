@@ -137,12 +137,12 @@ test("lays out the Ideas search, sidebar, and content column like Keep on deskto
   expect(search.x).toBeGreaterThanOrEqual(topbar.x);
   expect(search.y).toBeGreaterThanOrEqual(topbar.y);
   expect(search.y + search.height).toBeLessThanOrEqual(topbar.y + topbar.height + 1);
-  expect(search.x).toBeLessThan(nav.x);
+  expect(search.x).toBeGreaterThan(nav.x + nav.width);
   const head = await boxOf(page, ".idea-sidebar__head");
   const filters = await boxOf(page, ".idea-filters");
   expect(sidebar.x).toBeLessThanOrEqual(1);
   expect(sidebar.y).toBeGreaterThanOrEqual(topbar.y + topbar.height - 1);
-  expect(sidebar.width).toBeLessThanOrEqual(240);
+  expect(Math.abs(sidebar.width - 280)).toBeLessThanOrEqual(1);
   expect(head.height).toBeLessThan(60);
   expect(filters.y).toBeLessThan(sidebar.y + 120);
   expect(filters.height).toBeLessThan(240);

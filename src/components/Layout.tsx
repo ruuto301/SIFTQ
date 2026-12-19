@@ -28,7 +28,6 @@ export const Layout: FC<{ active: ActiveKey; topbar?: JSX.Element; children?: JS
     <body>
       <header class={active === "ideas" ? "topbar topbar--ideas" : "topbar"}>
         <a class="brand" href="/ideas">{BRAND_NAME}</a>
-        {topbar}
         <nav class="nav" aria-label="Primary">
           {NAV_SCREENS.map((screen) => (
             <a class={active === screen.activeKey ? "active" : undefined} href={screen.path} key={screen.path}>
@@ -36,6 +35,7 @@ export const Layout: FC<{ active: ActiveKey; topbar?: JSX.Element; children?: JS
             </a>
           ))}
         </nav>
+        {topbar}
         <div class="topbar-actions">
           <a class="button" href="/connections">Connections</a>
           <form action="/logout" method="post" class="logout">
