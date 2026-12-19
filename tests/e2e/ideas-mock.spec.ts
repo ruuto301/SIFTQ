@@ -142,7 +142,7 @@ async function gridMetrics(page: Page): Promise<GridMetrics> {
 
 async function createMasonryNotes(page: Page, prefix: string): Promise<void> {
   await page.evaluate(async (name) => {
-    for (let index = 0; index < 8; index += 1) {
+    for (let index = 0; index < 9; index += 1) {
       await fetch("/api/ideas/notes", {
         method: "POST",
         headers: { "content-type": "application/json" },

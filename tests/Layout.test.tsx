@@ -37,7 +37,9 @@ describe("Layout", () => {
     const header = ideasHtml.slice(ideasHtml.indexOf("<header"), ideasHtml.indexOf("</header>"));
     expect(header).toContain("data-idea-search");
     const searchIndex = header.indexOf("data-idea-search");
-    expect(searchIndex).toBeGreaterThan(header.indexOf("<nav"));
+    const navEnd = header.indexOf("</nav>");
+    expect(navEnd).toBeGreaterThanOrEqual(0);
+    expect(searchIndex).toBeGreaterThan(navEnd);
     expect(searchIndex).toBeLessThan(header.indexOf("topbar-actions"));
   });
 
