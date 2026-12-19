@@ -11,9 +11,9 @@ export const IDEA_CSS = `
 .topbar-ideas {
   align-items: center;
   display: flex;
-  flex: 1 1 220px;
+  flex: 1 1 260px;
   gap: 8px;
-  max-width: 420px;
+  max-width: 720px;
   min-width: 0;
 }
 
@@ -117,6 +117,16 @@ export const IDEA_CSS = `
   max-width: none;
   padding: 24px 16px 48px;
   width: 100%;
+}
+
+@media (width >= 80rem) {
+  .idea-layout {
+    grid-template-columns: 280px minmax(0, 1fr);
+  }
+
+  .idea-content {
+    padding: 24px 48px 48px;
+  }
 }
 
 .idea-topbar__menu {

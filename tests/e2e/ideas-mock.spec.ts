@@ -140,11 +140,9 @@ async function gridMetrics(page: Page): Promise<GridMetrics> {
   });
 }
 
-test("uses full-width content, a centered composer, and 240px masonry columns (BDD-TM-050)", async ({ page }) => {
-  await signIn(page);
-  const prefix = `masonry ${Date.now()}`;
+async function createMasonryNotes(page: Page, prefix: string): Promise<void> {
   await page.evaluate(async (name) => {
-    for (let index = 0; index < 8; index += 1) {
+    for (let index = 0; index < 9; index += 1) {
       await fetch("/api/ideas/notes", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -152,6 +150,12 @@ test("uses full-width content, a centered composer, and 240px masonry columns (B
       });
     }
   }, prefix);
+}
+
+test("uses full-width content, a centered composer, and 240px masonry columns (BDD-TM-050)", async ({ page }) => {
+  await signIn(page);
+  const prefix = `masonry ${Date.now()}`;
+  await createMasonryNotes(page, prefix);
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto(`/ideas?q=${encodeURIComponent(prefix)}`);
   await expect(page.locator("[data-idea-page]")).toHaveAttribute("data-idea-initialized", "true");
@@ -182,4 +186,56 @@ test("uses full-width content, a centered composer, and 240px masonry columns (B
   expect(mobile.minWidth).toBeGreaterThanOrEqual(mobile.gridWidth - 1);
   expect(mobile.leftGap).toBeLessThanOrEqual(1);
   expect(mobile.rightGap).toBeLessThanOrEqual(1);
+});
+
+test("widens the sidebar and margins to 4 columns at 1440px and 8 at 2560px (BDD-TM-050)", async ({ page }) => {
+  await signIn(page);
+  const prefix = `wide masonry ${Date.now()}`;
+  await createMasonryNotes(page, prefix);
+  await page.setViewportSize({ width: 1440, height: 1080 });
+  await page.goto(`/ideas?q=${encodeURIComponent(prefix)}`);
+  await expect(page.locator("[data-idea-page]")).toHaveAttribute("data-idea-initialized", "true");
+
+  await expect.poll(async () => (await gridMetrics(page)).columns).toBe(4);
+  const laptop = await gridMetrics(page);
+  expect(Math.abs(laptop.gridWidth - 1064)).toBeLessThanOrEqual(2);
+  expect(Math.abs(laptop.gridWidth - laptop.leftGap - laptop.rightGap - 1008)).toBeLessThanOrEqual(2);
+
+  await page.setViewportSize({ width: 2560, height: 1080 });
+  await expect.poll(async () => (await gridMetrics(page)).columns).toBe(8);
+  const wide = await gridMetrics(page);
+  expect(Math.abs(wide.minWidth - 240)).toBeLessThanOrEqual(1);
+  expect(Math.abs(wide.maxWidth - 240)).toBeLessThanOrEqual(1);
+  expect(Math.abs(wide.gridWidth - 2184)).toBeLessThanOrEqual(2);
+  expect(Math.abs(wide.gridWidth - wide.leftGap - wide.rightGap - 2032)).toBeLessThanOrEqual(2);
+  expect(Math.abs(wide.leftGap - wide.rightGap)).toBeLessThanOrEqual(2);
+  const wideSidebar = await page.locator("[data-idea-sidebar]").boundingBox();
+  const wideGrid = await page.locator("[data-idea-grid]").boundingBox();
+  if (wideSidebar === null || wideGrid === null) throw new Error("the sidebar or grid is missing");
+  expect(Math.abs(wideSidebar.width - 280)).toBeLessThanOrEqual(1);
+  const leftMargin = wideGrid.x + wide.leftGap - (wideSidebar.x + wideSidebar.width);
+  const rightMargin = 2560 - (wideGrid.x + wideGrid.width - wide.rightGap);
+  expect(Math.abs(leftMargin - 124)).toBeLessThanOrEqual(2);
+  expect(Math.abs(rightMargin - 124)).toBeLessThanOrEqual(2);
+});
+
+test("places the desktop search after DS and caps its width at 720px (Issue #849)", async ({ page }) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/ideas");
+  await expect(page.locator("[data-idea-page]")).toHaveAttribute("data-idea-initialized", "true");
+
+  const nav = await page.locator(".nav").boundingBox();
+  const ds = await page.locator('.nav a[href="/ds"]').boundingBox();
+  const search = await page.locator(".topbar [data-idea-search]").boundingBox();
+  const searchContainer = await page.locator("[data-idea-topbar]").boundingBox();
+  const actions = await page.locator(".topbar-actions").boundingBox();
+  if (nav === null || ds === null || search === null || searchContainer === null || actions === null) {
+    throw new Error("the topbar layout is missing");
+  }
+  expect(search.x).toBeGreaterThan(ds.x + ds.width);
+  expect(search.x).toBeGreaterThan(nav.x + nav.width - 1);
+  expect(search.x + search.width).toBeLessThanOrEqual(actions.x);
+  expect(Math.abs(searchContainer.width - 720)).toBeLessThanOrEqual(1);
+  expect(search.width).toBeGreaterThan(150);
 });
