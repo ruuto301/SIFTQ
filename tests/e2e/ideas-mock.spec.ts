@@ -219,6 +219,32 @@ test("widens the sidebar and margins to 4 columns at 1440px and 8 at 2560px (BDD
   expect(Math.abs(rightMargin - 124)).toBeLessThanOrEqual(2);
 });
 
+test("removes the global focus outline from the detail title (Issue #851)", async ({ page }) => {
+  await signIn(page);
+  const title = `detail focus ${Date.now()}`;
+  await page.evaluate(async (value) => {
+    await fetch("/api/ideas/notes", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title: value, body: "本文" }),
+    });
+  }, title);
+  await page.goto("/ideas");
+
+  const card = page.locator(".idea-card").filter({ hasText: title });
+  await card.locator(".idea-card__title").click();
+  const input = page.locator(".idea-detail__title");
+  await expect(input).toBeVisible();
+  await expect(input).toBeFocused();
+
+  const styles = await input.evaluate((element) => {
+    const computed = window.getComputedStyle(element);
+    return { outlineStyle: computed.outlineStyle, outlineWidth: computed.outlineWidth };
+  });
+  expect(styles.outlineStyle).toBe("none");
+  expect(styles.outlineWidth).toBe("0px");
+});
+
 test("places the desktop search after DS and caps its width at 720px (Issue #849)", async ({ page }) => {
   await signIn(page);
   await page.setViewportSize({ width: 1920, height: 1080 });
