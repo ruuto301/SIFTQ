@@ -93,6 +93,25 @@ describe("styles regression guards", () => {
   });
 });
 
+describe("Ideas detail focus styles (Issue #851)", () => {
+  it("removes the global focus outline from detail fields", () => {
+    const title = cssBlock(/(?:^|\n)\.idea-detail__title \{[^}]*\}/);
+    expect(title).toContain("outline: 0;");
+    const focus = cssBlock(
+      /(?:^|\n)\.idea-detail__title:focus,\s*\n?\.idea-detail__title:focus-visible,\s*\n?\.idea-detail__text:focus,\s*\n?\.idea-detail__text:focus-visible \{[^}]*\}/,
+    );
+    expect(focus).toContain("outline: 0;");
+  });
+
+  it("uses a light focus ring on detail dialog buttons", () => {
+    const focus = cssBlock(
+      /(?:^|\n)\.idea-detail__pin:focus-visible,\s*\n?\.idea-detail__icon:focus-visible,\s*\n?\.idea-detail__close:focus-visible \{[^}]*\}/,
+    );
+    expect(focus).toContain("outline: 2px solid #ffffff80;");
+    expect(focus).toContain("outline-offset: 2px;");
+  });
+});
+
 describe("Ideas Keep layout styles (Issue #843, #847)", () => {
   it("gives Ideas full-width content and a centered composer (Issue #843, #847)", () => {
     const page = cssBlock(/(?:^|\n)\.page--idea \{[^}]*\}/);

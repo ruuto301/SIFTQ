@@ -887,7 +887,15 @@ export const IDEA_CSS = `
   font-size: 19px;
   font-weight: 600;
   min-width: 0;
+  outline: 0;
   padding: 0;
+}
+
+.idea-detail__title:focus,
+.idea-detail__title:focus-visible,
+.idea-detail__text:focus,
+.idea-detail__text:focus-visible {
+  outline: 0;
 }
 
 .idea-detail__pin {
@@ -1057,6 +1065,13 @@ export const IDEA_CSS = `
   font-weight: 600;
   margin-left: auto;
   padding: 6px 14px;
+}
+
+.idea-detail__pin:focus-visible,
+.idea-detail__icon:focus-visible,
+.idea-detail__close:focus-visible {
+  outline: 2px solid #ffffff80;
+  outline-offset: 2px;
 }
 
 .idea-detail__error {
